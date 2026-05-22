@@ -413,6 +413,7 @@ if(localStorage.getItem('pp_auth')==='1'){
           <select id="d-gider-ay-filter" onchange="renderDashGiderGecmis()" style="font-size:12px;padding:4px 8px;border-radius:var(--r);border:1px solid var(--border2);background:var(--surface);color:var(--text)">
             <option value="tümü">Tüm Aylar</option>
           </select>
+          <input id="d-gider-arama" type="text" placeholder="Açıklamada ara…" oninput="renderDashGiderGecmis()" style="font-size:12px;padding:4px 10px;border-radius:var(--r);border:1px solid var(--border2);background:var(--surface);color:var(--text1);width:160px">
           <span id="d-gider-gecmis-toplam" style="font-size:12px;color:var(--text2);font-family:DM Mono,monospace"></span>
         </div>
       </div>
@@ -1523,9 +1524,12 @@ function filterDashCiroKanal(el,f){
 
 function renderDashGiderGecmis() {
   const ayFilter=($('d-gider-ay-filter')||{}).value||'tümü';
+  const aramaEl=$('d-gider-arama');
+  const aramaKelime=(aramaEl?aramaEl.value:'').trim().toLowerCase();
   const all=getData('gider').filter(function(r){return r.odendi&&!r.geriAlindi;});
   let list=ayFilter==='tümü'?all:all.filter(function(r){return r.tarih&&r.tarih.startsWith(ayFilter);});
   if(dashGiderSekliFilter!=='tümü') list=list.filter(function(r){return (r.odemeSekli||'')===dashGiderSekliFilter;});
+  if(aramaKelime) list=list.filter(function(r){return (r.aciklama||'').toLowerCase().includes(aramaKelime)||(r.kategori||'').toLowerCase().includes(aramaKelime);});
   const sorted=[...list].sort(function(a,b){return (b.tarih||'').localeCompare(a.tarih||'');});
   const tbody=$('d-gider-tbody');
   if(!tbody) return;
@@ -2487,7 +2491,7 @@ function renderKrediBorc(){
       const durum=r.odendi
         ?'<span class="badge b-ok">Ödendi</span>'
         :'<span class="badge b-crit">Aktif</span>';
-      var birikmisFaiz=r.odendi?0:hesaplaBirikmisFaiz(r);
+      var birikmisFaiz=hesaplaBirikmisFaiz(r); // ödendi kredide kaydedilen faiz gösterilir
       var kalanAp=kalanAnaPara(r);
       var araOdStr=(r.araOdemeler&&r.araOdemeler.length)?r.araOdemeler.map(function(o){return shortDate(o.tarih)+': '+fmtFull(o.tutar);}).join('<br>'):'—';
       var sonVade=r.ilkTaksit?new Date(r.ilkTaksit).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'}):'—';
@@ -2502,10 +2506,10 @@ function renderKrediBorc(){
         +'<td style="font-size:11px;color:var(--text2);max-width:140px">'+araOdStr+'</td>'
         +'<td style="font-size:12px">'+sonVade+'</td>'
         +'<td>'+durum+'</td>'
-        +'<td style="display:flex;gap:4px">'
-        +'<button class="delete-btn" style="color:var(--green)" onclick="openKrediEdit('+r.id+')">düzenle</button>'
-        +'<button class="delete-btn" style="color:#378ADD" onclick="openKrediAra('+r.id+')">ara öd.</button>'
-        +'<button class="delete-btn" style="color:var(--text2)" onclick="toggleKrediOdendi('+r.id+')">'+(r.odendi?'Aç':'Ödendi')+'</button>'
+        +'<td style="white-space:nowrap">'
+        +'<button class="delete-btn" style="color:var(--green)" onclick="openKrediEdit('+r.id+')">düzenle</button> '
+        +'<button class="delete-btn" style="color:#378ADD" onclick="openKrediAra('+r.id+')">ara öd.</button> '
+        +'<button class="delete-btn" style="color:var(--text2)" onclick="toggleKrediOdendi('+r.id+')">'+(r.odendi?'Aç':'Ödendi')+'</button> '
         +'<button class="delete-btn" onclick="askDelete(&quot;kredi&quot;,'+r.id+')">sil</button>'
         +'</td></tr>';
     }).join(''):'<tr><td colspan="9"><div class="empty"><div class="empty-icon">◎</div>Kredi kaydı yok</div></td></tr>';
@@ -2769,10 +2773,12 @@ function renderFaizYuku(){
   var yilBaslangic=buYil+'-01-01';
   var yilGecenGun=Math.max(1,gunFarki(yilBaslangic,bugun));
 
+  // Faiz sekmesinde TÜM krediler dahil (ödendi olanlar da bu yıl faiz ödedi)
   var aktifKrediler=_db.kredi.filter(function(r){return !r.odendi;});
+  var tumKrediler=_db.kredi; // Bu yılki faiz hesabı için
 
-  // Bu yıl birikmiş faiz (çekim tarihi bu yıldaysa masraf dahil)
-  var krediFaizToplam=aktifKrediler.reduce(function(s,r){
+  // Bu yıl birikmiş faiz (ödendi krediler dahil — bu yıl içinde ödedikleri)
+  var krediFaizToplam=tumKrediler.reduce(function(s,r){
     var faiz=hesaplaYillikFaiz(r,yilBaslangic,bugun,false);
     var masraf=(r.cekimTarih&&r.cekimTarih>=yilBaslangic)?hesaplaMasraf(r):0;
     return s+faiz+masraf;
@@ -2804,19 +2810,21 @@ function renderFaizYuku(){
 
   var ktbody=$('fz-kredi-tbody');
   if(ktbody){
-    ktbody.innerHTML=aktifKrediler.length?aktifKrediler.map(function(r){
-      var faiz=hesaplaYillikFaiz(r,yilBaslangic,bugun,false);
+    ktbody.innerHTML=tumKrediler.length?tumKrediler.map(function(r){
+      // Ödendi kredilerin faizi: ödendiği güne kadar olan bu yıl faizi
+      var bitisTarihi=(r.odendi&&r.odendiTarih&&r.odendiTarih<=bugun)?r.odendiTarih:bugun;
+      var faiz=hesaplaYillikFaiz(r,yilBaslangic,bitisTarihi,false);
       var masraf=(r.cekimTarih&&r.cekimTarih>=yilBaslangic)?hesaplaMasraf(r):0;
       var faizYuku=faiz+masraf;
       var faizBaslangic=(r.cekimTarih&&r.cekimTarih>=yilBaslangic)?r.cekimTarih:yilBaslangic;
-      var gunSayisi=Math.max(1,gunFarki(faizBaslangic,bugun));
+      var gunSayisi=Math.max(1,gunFarki(faizBaslangic,bitisTarihi));
       var aylikOrt=(gunSayisi>0)?faizYuku/gunSayisi*30:0;
       return '<tr><td><strong>'+r.banka+'</strong></td>'
         +'<td style="font-family:DM Mono,monospace">'+fmtFull(r.tutar)+'</td>'
         +'<td style="font-family:DM Mono,monospace">%'+r.faizOran+'</td>'
         +'<td style="font-family:DM Mono,monospace;color:var(--crit-text);font-weight:600">'+fmtFull(faizYuku)+'</td>'
         +'<td style="font-family:DM Mono,monospace;color:var(--crit-text)">'+fmtFull(aylikOrt)+'</td>'
-        +'<td><span class="badge b-crit">Aktif</span></td></tr>';
+        +'<td>'+(r.odendi?'<span class="badge b-ok">Ödendi</span>':'<span class="badge b-crit">Aktif</span>')+'</td></tr>';
     }).join(''):'<tr><td colspan="7"><div class="empty"><div class="empty-icon">◎</div>Aktif kredi yok</div></td></tr>';
   }
 
@@ -3478,8 +3486,11 @@ function renderPerspektif(){
   // ─ Metrik kartlar ─
   var gercekBuYil=0;
   for(var m=1;m<buAyNo;m++) gercekBuYil+=ayVal(buYil,m);
+  // Yıllık tahmin her zaman bu yılın 12 ayını kapsar (horizon'dan bağımsız)
+  var kalanTahmin12=0;
+  for(var m=buAyNo;m<=12;m++) kalanTahmin12+=Math.round(ayTahmini(buYil,m));
+  var yillikTahmin=gercekBuYil+kalanTahmin12;
   var kalanTahmin=tahminler.reduce(function(s,r){return r.yil===buYil?s+r.ciro:s;},0);
-  var yillikTahmin=gercekBuYil+kalanTahmin;
   var buAyTahmin=tahminler.length>0?tahminler[0].ciro:0;
 
   $('prsp-ort-ciro').textContent=fmtFull(yillikTahmin);
@@ -3558,7 +3569,7 @@ function renderPerspektif(){
 
   // ─ Grafikler ─
   var anaEl=$('prsp-chart-ana'); if(!anaEl) return;
-  var scnEl=$('prsp-chart-senaryo');
+  var scnEl=null; // senaryo grafiği kaldırıldı
 
   (function(){
     function lbl(k){ return new Date(k+'-01').toLocaleDateString('tr-TR',{month:'short',year:'2-digit'}); }
@@ -3846,7 +3857,7 @@ if('serviceWorker' in navigator){
       <div style="font-size:13px;color:var(--text3);margin-bottom:4px">Gelecek Perspektifi</div>
       <div style="font-size:13px;color:var(--text2)">Ciro ve gider tahmini · Nakit akışı · Senaryo analizi</div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <label style="font-size:12px;color:var(--text2)">Ufuk:</label>
       <button class="btn" id="prsp-btn-6" onclick="switchPrspHorizon(6)" style="padding:4px 12px;font-size:12px">6 Ay</button>
       <button class="btn btn-primary" id="prsp-btn-12" onclick="switchPrspHorizon(12)" style="padding:4px 12px;font-size:12px">12 Ay</button>
@@ -3883,22 +3894,13 @@ if('serviceWorker' in navigator){
 
 
 
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
-    <!-- Aylık tahmin tablosu -->
-    <div class="card">
-      <div class="card-header"><span style="font-weight:600">Aylık Tahmin Detayı</span></div>
-      <div style="overflow-x:auto">
-        <table class="data-table" style="font-size:12px">
-          <thead><tr><th>Ay</th><th>Geçen Yıl</th><th>Bu Yıl / Tahmin</th><th>İyimser / Kötümser</th><th>Durum</th></tr></thead>
-          <tbody id="prsp-tablo-tbody"></tbody>
-        </table>
-      </div>
-    </div>
-    <!-- Senaryo karşılaştırma -->
-    <div class="card">
-      <div class="card-header"><span style="font-weight:600">Senaryo Karşılaştırması</span></div>
-      <div style="height:200px;position:relative;display:block"><canvas id="prsp-chart-senaryo" style="display:block;width:100%;height:200px"></canvas></div>
-      <div id="prsp-senaryo-aciklama" style="margin-top:10px;font-size:11px;color:var(--text2);line-height:1.5"></div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header"><span style="font-weight:600">Aylık Tahmin Detayı</span></div>
+    <div style="overflow-x:auto">
+      <table class="data-table" style="font-size:12px">
+        <thead><tr><th>Ay</th><th>Geçen Yıl</th><th>Bu Yıl / Tahmin</th><th>İyimser / Kötümser</th><th>Durum</th></tr></thead>
+        <tbody id="prsp-tablo-tbody"></tbody>
+      </table>
     </div>
   </div>
 
