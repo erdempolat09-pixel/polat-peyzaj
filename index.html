@@ -3120,8 +3120,10 @@ function renderFinansalOzet(){
   // Toplamlar
   var kredAnaparaKalan=aktifKrediler.reduce(function(s,r){return s+kalanAnaPara(r);},0);
   var toplamAnapara=kredAnaparaKalan+kkKalan+borcToplam+bekleyenToplam;
-  var toplamBirikmisFaizTum=aktifKrediler.reduce(function(s,r){return s+hesaplaBirikmisFaiz(r,true);},0)+kkToplamFaiz;
-  var toplamBorc=toplamAnapara+toplamBirikmisFaizTum;
+  // KK faizi kkKalan içinde zaten dahil — sadece kredi birikmiş faizi eklenir
+  var krediBirikmisFaizToplam=aktifKrediler.reduce(function(s,r){return s+hesaplaBirikmisFaiz(r,true);},0);
+  var toplamBirikmisFaizTum=krediBirikmisFaizToplam+kkToplamFaiz; // bilgi amaçlı (fo-toplam-faiz için)
+  var toplamBorc=toplamAnapara+krediBirikmisFaizToplam; // KK faizi eklenmez (zaten kkKalan içinde)
   var net=yatMaliyet-toplamBorc;
   // Aylık ort: en eski çekim tarihinden bugüne
   var enEskiGun=enEskiOzet?Math.max(1,gunFarki(enEskiOzet,bugun)):yilGecenGun;
@@ -3195,7 +3197,7 @@ function renderFinansalOzet(){
     var kredBirikmisFaizTum=aktifKrediler.reduce(function(s,r){return s+hesaplaBirikmisFaiz(r,true);},0);
     var tableRows=[
       {kat:'Banka Kredileri',anapara:kredKalanAnapara,toplam:kredKalanAnapara+kredBirikmisFaizTum,faiz:kredBirikmisFaizTum,aylik:kredAylikFaiz},
-      {kat:'Kredi Kartları',anapara:kkKalan,toplam:kkKalan+kkToplamFaiz,faiz:kkToplamFaiz,aylik:kkAylikFaiz},
+      {kat:'Kredi Kartları',anapara:kkKalan,toplam:kkKalan,faiz:kkToplamFaiz,aylik:kkAylikFaiz},
       {kat:'Diğer Borçlar',anapara:borcToplam,toplam:borcToplam,faiz:0,aylik:0},
       {kat:'Bekleyen Ödemeler',anapara:bekleyenToplam,toplam:bekleyenToplam,faiz:0,aylik:0}
     ];
@@ -3208,9 +3210,10 @@ function renderFinansalOzet(){
     }).join('');
     var tfoot=$('fo-borc-tfoot');
     var toplamSatirFaiz=tableRows.reduce(function(s,r){return s+r.faiz;},0);
+    var toplamSatirToplam=tableRows.reduce(function(s,r){return s+r.toplam;},0);
     if(tfoot) tfoot.innerHTML='<tr><td>TOPLAM</td>'
       +'<td style="font-family:DM Mono,monospace">'+fmtFull(toplamAnapara)+'</td>'
-      +'<td style="font-family:DM Mono,monospace">'+fmtFull(toplamBorc)+'</td>'
+      +'<td style="font-family:DM Mono,monospace">'+fmtFull(toplamSatirToplam)+'</td>'
       +'<td style="font-family:DM Mono,monospace;color:var(--crit-text)">'+fmtFull(toplamSatirFaiz)+'</td>'
       +'</tr>';
   }
