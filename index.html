@@ -397,6 +397,10 @@ if(localStorage.getItem('pp_auth')==='1'){
         <div style="position:relative;width:100%;height:320px"><canvas id="d-gider-pie"></canvas></div>
     </div>
     <div class="card" style="margin-top:16px">
+        <div class="card-header"><span class="card-title">Son 12 Ay Gider</span></div>
+        <div style="position:relative;width:100%;height:240px"><canvas id="d-gider-chart"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:16px">
       <div class="card-header">
         <span class="card-title">Gelecek Ödemeler</span>
         <span id="d-gelecek-badge" class="badge b-crit" style="display:none"></span>
@@ -1065,7 +1069,15 @@ if(localStorage.getItem('pp_auth')==='1'){
         </table></div>
       </div>
 
-      <!-- Bekleyen Ödemeler -->
+      <!-- Vade Tarihine Göre Borç Projeksiyonu -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Vade Tarihine Göre Borç Projeksiyonu</span><span style="font-size:11px;color:var(--text3)">Vade günündeki tahmini borç</span></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Kategori</th><th>Anapara</th><th>Toplam Borç</th><th>Faiz Yükü</th><th>Vade</th></tr></thead>
+          <tbody id="fo-vade-tbody"></tbody>
+          <tfoot id="fo-vade-tfoot" style="font-weight:600;background:var(--surface2)"></tfoot>
+        </table></div>
+      </div>
       <div class="card">
         <div class="card-header">
           <span class="card-title">Bekleyen Ödemeler (Gider)</span>
@@ -1471,6 +1483,34 @@ function renderDashGider() {
 
   buildAyFilter('d-gider-ay-filter', gider);
   renderDashGiderGecmis();
+
+  // ── Son 12 ay gider sütun grafiği ──
+  var son12GiderLabels=[], son12GiderData=[], son12GiderColors=[];
+  var gd=new Date(); gd.setDate(1);
+  for(var gi=0;gi<12;gi++){
+    var gAy=gd.getFullYear()+'-'+('0'+(gd.getMonth()+1)).slice(-2);
+    var gAyToplam=gider.filter(function(r){return r.tarih&&r.tarih.startsWith(gAy);}).reduce(function(s,r){return s+r.tutar;},0);
+    son12GiderLabels.unshift(new Date(gAy+'-01').toLocaleDateString('tr-TR',{month:'short',year:'2-digit'}));
+    son12GiderData.unshift(gAyToplam);
+    son12GiderColors.unshift(gAyToplam>0?'rgba(216,90,48,0.75)':'rgba(216,90,48,0.2)');
+    gd.setMonth(gd.getMonth()-1);
+  }
+  destroyChart('dgider');
+  if($('d-gider-chart')){
+    charts['dgider']=new Chart($('d-gider-chart'),{
+      type:'bar',
+      data:{labels:son12GiderLabels,datasets:[{data:son12GiderData,backgroundColor:son12GiderColors,borderRadius:5,borderSkipped:false}]},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ' '+fmtFull(ctx.raw);}}}},
+        scales:{
+          x:{grid:{display:false},ticks:{font:{size:10}}},
+          y:{grid:{color:GRID},ticks:{callback:function(v){return v>=1000?'₺'+(v/1000).toFixed(0)+'k':'₺'+v;},font:{size:10}}}
+        }
+      }
+    });
+    setTimeout(function(){ if(charts['dgider']) charts['dgider'].resize(); },50);
+  }
 }
 
 
@@ -3216,6 +3256,66 @@ function renderFinansalOzet(){
       +'<td style="font-family:DM Mono,monospace">'+fmtFull(toplamSatirToplam)+'</td>'
       +'<td style="font-family:DM Mono,monospace;color:var(--crit-text)">'+fmtFull(toplamSatirFaiz)+'</td>'
       +'</tr>';
+  }
+
+  // ── Vade Tarihine Göre Borç Projeksiyonu ──
+  var vadetbody=$('fo-vade-tbody');
+  if(vadetbody){
+    // Banka kredileri: vade gününde kalan anapara + o güne kadar birikecek faiz
+    var krediVadeRows=aktifKrediler.map(function(r){
+      // Vade tarihi: ilk taksit + (taksit sayısı-1) ay
+      var vadeTarih=null;
+      if(r.ilkTaksit&&r.taksitSayi){
+        var dv=new Date(r.ilkTaksit);
+        dv.setMonth(dv.getMonth()+(r.taksitSayi-1)*12);
+        vadeTarih=dv.toISOString().slice(0,10);
+      }
+      // Vade günündeki kalan anapara (ara ödemeler düşülmüş)
+      var vadedekiAnapara=kalanAnaPara(r);
+      // Vadeye kadar birikecek toplam faiz
+      var vadeyeKadarFaiz=vadeTarih?hesaplaBirikmisFaiz(r,false):hesaplaBirikmisFaiz(r,false);
+      if(vadeTarih&&vadeTarih>bugun){
+        // Bugünden vadeye kadar ek faiz
+        var gunlukOran=r.faizOran/100/365;
+        var kalanGun=gunFarki(bugun,vadeTarih);
+        vadeyeKadarFaiz+=vadedekiAnapara*gunlukOran*kalanGun;
+      }
+      var vadeToplam=vadedekiAnapara+vadeyeKadarFaiz;
+      return {
+        kat:r.banka,
+        anapara:vadedekiAnapara,
+        toplam:vadeToplam,
+        faiz:vadeyeKadarFaiz,
+        vade:vadeTarih
+      };
+    });
+
+    var vadeRows=krediVadeRows.concat([
+      {kat:'Kredi Kartları',anapara:kkKalan,toplam:kkKalan,faiz:kkToplamFaiz,vade:null},
+      {kat:'Diğer Borçlar',anapara:borcToplam,toplam:borcToplam,faiz:0,vade:null},
+      {kat:'Bekleyen Ödemeler',anapara:bekleyenToplam,toplam:bekleyenToplam,faiz:0,vade:null}
+    ]);
+
+    vadetbody.innerHTML=vadeRows.map(function(r){
+      var vadeStr=r.vade?new Date(r.vade).toLocaleDateString('tr-TR',{month:'short',year:'numeric'}):'—';
+      return '<tr><td><strong>'+r.kat+'</strong></td>'
+        +'<td style="font-family:DM Mono,monospace">'+fmtFull(r.anapara)+'</td>'
+        +'<td style="font-family:DM Mono,monospace;font-weight:600">'+fmtFull(r.toplam)+'</td>'
+        +'<td style="font-family:DM Mono,monospace;color:var(--crit-text)">'+fmtFull(r.faiz)+'</td>'
+        +'<td style="font-size:12px;color:var(--text2)">'+vadeStr+'</td></tr>';
+    }).join('');
+
+    var vadetfoot=$('fo-vade-tfoot');
+    if(vadetfoot){
+      var vtAnapara=vadeRows.reduce(function(s,r){return s+r.anapara;},0);
+      var vtToplam=vadeRows.reduce(function(s,r){return s+r.toplam;},0);
+      var vtFaiz=vadeRows.reduce(function(s,r){return s+r.faiz;},0);
+      vadetfoot.innerHTML='<tr><td>TOPLAM</td>'
+        +'<td style="font-family:DM Mono,monospace">'+fmtFull(vtAnapara)+'</td>'
+        +'<td style="font-family:DM Mono,monospace">'+fmtFull(vtToplam)+'</td>'
+        +'<td style="font-family:DM Mono,monospace;color:var(--crit-text)">'+fmtFull(vtFaiz)+'</td>'
+        +'<td></td></tr>';
+    }
   }
 
   // Yatırım özeti tablosu
