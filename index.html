@@ -249,6 +249,47 @@ tr:hover td { background:var(--surface2); }
 @media(max-width:600px){
   #fo-net-grid { grid-template-columns:1fr !important; }
 }
+
+/* ── İŞ PLANLAMASI ── */
+.nav-badge{margin-left:auto;background:var(--crit-text);color:#fff;font-size:10px;font-weight:600;padding:1px 7px;border-radius:20px;min-width:18px;text-align:center;line-height:16px}
+.ip-bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin:8px 0 4px}
+.ip-bar-fill{height:100%;width:0;background:var(--green);border-radius:3px;transition:width .3s}
+.ip-banner{background:var(--red-bg);color:var(--red-text);border-radius:var(--r);padding:10px 14px;font-size:12px;line-height:1.5;margin-bottom:14px}
+.ip-banner pre{white-space:pre-wrap;background:rgba(255,255,255,.7);padding:8px;border-radius:6px;margin-top:6px;font-size:11px;user-select:all}
+.ip-banner summary{cursor:pointer;font-weight:600;margin-top:4px}
+.ip-weeknav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.ip-weeklabel{font-size:14px;font-weight:600;min-width:190px;text-align:center}
+.ip-hide{margin-left:auto;font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;cursor:pointer}
+.ip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:20px}
+.ip-day{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:12px;display:flex;flex-direction:column;gap:8px;align-content:start}
+.ip-weekbox{grid-column:1/-1}
+.ip-day.ip-today{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+.ip-day-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.ip-day-h .ip-spacer{flex:1}
+.ip-cnt{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--surface2);color:var(--text2)}
+.ip-cnt.all{background:var(--green-bg);color:var(--green-text)}
+.ip-add{border:1px solid var(--border2);background:var(--surface);color:var(--text2);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;padding:0}
+.ip-add:hover{background:var(--surface2);color:var(--text)}
+.ip-item{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:9px 10px;border-radius:var(--r);background:var(--surface2);border-left:3px solid var(--border2);transition:background .2s,border-color .2s}
+.ip-item.acil{border-left-color:var(--red)}
+.ip-item.overdue{background:var(--crit-bg);border-left-color:var(--crit-text)}
+.ip-item.done{background:var(--green-bg);border-left-color:var(--green)}
+.ip-check{width:22px;height:22px;border-radius:50%;border:2px solid var(--border2);background:var(--surface);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;padding:0;margin-top:1px;transition:all .15s}
+.ip-check:hover{border-color:var(--green)}
+.ip-item.done .ip-check{background:var(--green);border-color:var(--green)}
+.ip-body{flex:1;min-width:120px}
+.ip-title{font-size:13.5px;font-weight:500;line-height:1.35;word-break:break-word}
+.ip-item.done .ip-title{color:var(--green-text);text-decoration:line-through;text-decoration-color:rgba(59,109,17,.5)}
+.ip-meta{font-size:11px;color:var(--text3);margin-top:2px}
+.ip-note{font-size:12px;color:var(--text2);margin-top:2px;word-break:break-word}
+.ip-actions{display:flex;gap:2px;flex-wrap:wrap;margin-left:auto}
+.ip-empty{font-size:12px;color:var(--text3);padding:2px}
+.ip-low{background:var(--surface);color:var(--text3);border:1px solid var(--border2)}
+@media(max-width:600px){
+  .ip-weeklabel{min-width:0;flex:1}
+  .ip-hide{margin-left:0;width:100%}
+  .ip-actions{width:100%;margin-left:32px}
+}
 </style>
 <script>
 // Early auth check - runs before body renders
@@ -298,6 +339,7 @@ if(localStorage.getItem('pp_auth')==='1'){
     <div class="nav-item" id="nav-ciro-giris" onclick="goPage('ciro-giris',this)"><span class="nav-icon">↑</span> Ciro Girişi</div>
     <div class="nav-item" id="nav-gider-giris" onclick="goPage('gider-giris',this)"><span class="nav-icon">↓</span> Gider Girişi</div>
     <div class="nav-item" id="nav-stok-giris" onclick="goPage('stok-giris',this)"><span class="nav-icon">⊟</span> Stok Yönetimi</div>
+    <div class="nav-item" id="nav-is-plan" onclick="goPage('is-plan',this)"><span class="nav-icon">☑</span> İş Planlaması <span class="nav-badge" id="isplan-badge" style="display:none"></span></div>
     <div class="nav-sec">Raporlar</div>
     <div class="nav-item" id="nav-ciro-rapor" onclick="goPage('ciro-rapor',this)"><span class="nav-icon">≋</span> Ciro Raporu</div>
     <div class="nav-item" id="nav-gider-rapor" onclick="goPage('gider-rapor',this)"><span class="nav-icon">≋</span> Gider Raporu</div>
@@ -1127,6 +1169,28 @@ if(localStorage.getItem('pp_auth')==='1'){
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<!-- MODAL: İş düzenle -->
+<div class="modal-bg" id="isplan-edit-modal" onclick="isplanEditKapat()">
+  <div class="modal" onclick="event.stopPropagation()" style="max-width:460px">
+    <div class="modal-header"><span class="modal-title">İş Düzenle</span><button class="modal-close" onclick="isplanEditKapat()">×</button></div>
+    <div class="field" style="margin-bottom:12px"><label>İş</label><input type="text" id="ipe-baslik"></div>
+    <div class="form-grid-2" style="margin-bottom:12px">
+      <div class="field"><label>Tür</label><select id="ipe-tur"><option value="gunluk">Günlük</option><option value="haftalik">Haftalık</option></select></div>
+      <div class="field"><label>Tarih</label><input type="date" id="ipe-tarih"></div>
+    </div>
+    <div class="form-grid-2" style="margin-bottom:12px">
+      <div class="field"><label>Öncelik</label><select id="ipe-oncelik"><option value="normal">Normal</option><option value="acil">Acil</option><option value="dusuk">Düşük</option></select></div>
+      <div class="field"><label>Sorumlu</label><input type="text" id="ipe-sorumlu" list="ip-sorumlu-list"></div>
+    </div>
+    <div class="field" style="margin-bottom:12px"><label>Tekrar</label><select id="ipe-tekrar"><option value="yok">Tekrarlama</option><option value="gunluk">Her gün</option><option value="haftalik">Her hafta</option></select></div>
+    <div class="field" style="margin-bottom:20px"><label>Not</label><input type="text" id="ipe-not"></div>
+    <div class="form-actions">
+      <button class="btn" onclick="isplanEditKapat()">İptal</button>
+      <button class="btn btn-primary" onclick="isplanEditKaydet()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: Sil onayı -->
 <div class="modal-bg" id="del-modal" onclick="closeDelModal()">
   <div class="modal" onclick="event.stopPropagation()">
@@ -1198,7 +1262,7 @@ let dashGiderSekliFilter='tümü';
 const SB_URL="https://yrdkxekcnnotrpgjfncp.supabase.co";
 const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlyZGt4ZWtjbm5vdHJwZ2pmbmNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUyNDAxMzMsImV4cCI6MjA5MDgxNjEzM30.yPLfw6WEW8Qbi9yK2ShBifpo91FIHV6Hxnwe79DfQTk";
 const SB_H={"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY};
-const _db={ciro:[],gider:[],stok:[]};
+const _db={ciro:[],gider:[],stok:[],isplan:[]};
 
 function getData(k){return _db[k]||[];}
 
@@ -1245,9 +1309,10 @@ async function sbLoad(){
       sbQ("kredi?select=*&order=id.desc"),
       sbQ("borc?select=*&order=id.desc"),
       sbQ("yatirim?select=*&order=id.desc"),
-      sbQ("kkborc?select=*&order=id.desc")
+      sbQ("kkborc?select=*&order=id.desc"),
+      sbQ("is_plani?select=*&order=id.desc")
     ]);
-    const [c,g,s,kr,bo,ya,kk] = results.map(r=>r.status==='fulfilled'?r.value:null);
+    const [c,g,s,kr,bo,ya,kk,isp] = results.map(r=>r.status==='fulfilled'?r.value:null);
     if(c)_db.ciro=c.map(db2ciro);
     if(g)_db.gider=g.map(db2gider);
     if(s)_db.stok=s.map(db2stok);
@@ -1255,6 +1320,7 @@ async function sbLoad(){
     if(bo)_db.borc=bo.map(db2borc);
     if(ya)_db.yatirim=ya.map(db2yat);
     if(kk)_db.kkborc=kk.map(db2kkborc);
+    ipLoadResult(isp);
   } catch(e){ console.error('sbLoad error',e); }
   showSpinner(false);
 }
@@ -1331,7 +1397,7 @@ function destroyChart(k){ if(charts[k]){ charts[k].destroy(); delete charts[k]; 
 // ══ NAVIGATION ══
 const pageTitles={
   'dashboard':'İşletme Paneli','ciro-giris':'Ciro Girişi','gider-giris':'Gider Girişi',
-  'stok-giris':'Stok Yönetimi','ciro-rapor':'Ciro Raporu','gider-rapor':'Gider Raporu','stok-rapor':'Stok Raporu','finans':'Finansal','fin-ozet':'Finansal Özet','perspektif':'Gelecek Perspektifi'
+  'stok-giris':'Stok Yönetimi','ciro-rapor':'Ciro Raporu','gider-rapor':'Gider Raporu','stok-rapor':'Stok Raporu','finans':'Finansal','fin-ozet':'Finansal Özet','perspektif':'Gelecek Perspektifi','is-plan':'İş Planlaması'
 };
 
 function goPage(id, navEl) {
@@ -1355,6 +1421,7 @@ function refreshPage(id) {
   if(id==='finans')       { renderKrediBorc(); renderFinansal(); renderKKBorc(); }
   if(id==='fin-ozet')     renderFinansalOzet();
   if(id==='perspektif') renderPerspektif();
+  if(id==='is-plan') renderIsPlan();
 }
 
 // ══ DASHBOARD TABS ══
@@ -1425,6 +1492,7 @@ function renderDashGider() {
   const tumGider=getData('gider');
   const gider=tumGider.filter(r=>r.odendi&&!r.geriAlindi);
   const t=today(), ay=thisMonth(), yil=thisYear();
+  const ayBaslangic=ay+'-01', ayBitis=ay+'-31'; // içinde bulunulan ayın sınırları (gelecek ödemeler filtresi için)
   const bugunG=gider.filter(r=>r.tarih===t).reduce((s,r)=>s+r.tutar,0);
   const ayG=gider.filter(r=>r.tarih&&r.tarih.startsWith(ay)).reduce((s,r)=>s+r.tutar,0);
   const yilG=gider.filter(r=>r.tarih&&r.tarih.startsWith(yil)).reduce((s,r)=>s+r.tutar,0);
@@ -2171,6 +2239,7 @@ function closeDelModal() { pendingDelete=null; $('del-modal').classList.remove('
 async function confirmDelete() {
   if(!pendingDelete) return;
   const {type,id}=pendingDelete;
+  if(type==='isplan'){ isplanSilOnayli(id); closeDelModal(); renderIsPlan(); isplanBadge(); showToast('İş silindi'); return; }
   if(type==='ciro'){
     const ciroRec=getData('ciro').find(r=>r.id===id);
     if(ciroRec&&ciroRec.stokId&&ciroRec.stokAdet){
@@ -3720,6 +3789,281 @@ function renderPerspektif(){
 }
 
 
+// ══ İŞ PLANLAMASI ══
+var _ipWeekOffset=0, _ipHideDone=false, _ipLocalOnly=false, _ipEditId=null;
+var IP_DAYS=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
+var IP_SQL='create table if not exists is_plani (\n  id bigint primary key,\n  baslik text not null,\n  aciklama text,\n  tur text default \'gunluk\',\n  tarih date,\n  oncelik text default \'normal\',\n  sorumlu text,\n  tekrar text default \'yok\',\n  yapildi boolean default false,\n  yapildi_tarih date\n);\nalter table is_plani disable row level security;';
+
+// ── Tarih yardımcıları (yerel saat; UTC kayması olmaz) ──
+function ipFmt(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function ipToday(){ return ipFmt(new Date()); }
+function ipParse(s){ return new Date(s+'T12:00:00'); }
+function ipAdd(s,n){ var d=ipParse(s); d.setDate(d.getDate()+n); return ipFmt(d); }
+function ipMonday(s){ var d=ipParse(s); d.setDate(d.getDate()-((d.getDay()+6)%7)); return ipFmt(d); }
+function ipDayLabel(s){ return ipParse(s).toLocaleDateString('tr-TR',{day:'numeric',month:'short'}); }
+function ipWeekOffsetOf(s){ return Math.round((ipParse(ipMonday(s))-ipParse(ipMonday(ipToday())))/604800000); }
+function ipEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch];}); }
+
+// ── Veri dönüşümü + yerel yedek ──
+function isplan2db(r){ return {id:r.id,baslik:r.baslik,aciklama:r.aciklama||null,tur:r.tur,tarih:r.tarih,oncelik:r.oncelik||'normal',sorumlu:r.sorumlu||null,tekrar:r.tekrar||'yok',yapildi:!!r.yapildi,yapildi_tarih:r.yapildiTarih||null}; }
+function db2isplan(r){ return {id:r.id,baslik:r.baslik||'',aciklama:r.aciklama||'',tur:r.tur||'gunluk',tarih:r.tarih,oncelik:r.oncelik||'normal',sorumlu:r.sorumlu||'',tekrar:r.tekrar||'yok',yapildi:!!r.yapildi,yapildiTarih:r.yapildi_tarih||null}; }
+function ipCacheSave(){ try{ localStorage.setItem('pp_isplan',JSON.stringify(_db.isplan||[])); }catch(e){} }
+function ipCacheLoad(){ try{ var a=JSON.parse(localStorage.getItem('pp_isplan')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+
+// sbLoad sonucu: tablo yoksa yerel yedekten çalış; tablo sonradan açılırsa yerel kayıtları taşı
+function ipLoadResult(res){
+  var cache=ipCacheLoad(), wasLocal=false;
+  try{ wasLocal=localStorage.getItem('pp_isplan_local')==='1'; }catch(e){}
+  if(Array.isArray(res)){
+    if(wasLocal&&res.length===0&&cache.length>0){
+      _db.isplan=cache;
+      sbQ('is_plani',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(cache.map(isplan2db))});
+    } else {
+      _db.isplan=res.map(db2isplan);
+    }
+    _ipLocalOnly=false;
+    try{ localStorage.removeItem('pp_isplan_local'); }catch(e){}
+    ipCacheSave();
+  } else {
+    _db.isplan=cache; _ipLocalOnly=true;
+    try{ localStorage.setItem('pp_isplan_local','1'); }catch(e){}
+  }
+}
+
+function ipCheck(res){
+  if(res===null&&!_ipLocalOnly){
+    _ipLocalOnly=true;
+    try{ localStorage.setItem('pp_isplan_local','1'); }catch(e){}
+    renderIsPlan();
+  }
+}
+function ipWrite(method,rec){
+  ipCacheSave();
+  if(method==='POST'){
+    sbQ('is_plani',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(isplan2db(rec))}).then(ipCheck);
+  } else {
+    var db=isplan2db(rec); delete db.id;
+    sbQ('is_plani?id=eq.'+rec.id,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(db)}).then(ipCheck);
+  }
+}
+function ipRemove(id){
+  _db.isplan=(_db.isplan||[]).filter(function(x){return x.id!==id;});
+  ipCacheSave();
+  sbQ('is_plani?id=eq.'+id,{method:'DELETE'}).then(ipCheck);
+}
+function isplanSilOnayli(id){ ipRemove(id); }
+
+// ── Form ──
+function ipTurDegisti(){
+  var tur=$('ip-tur').value, sel=$('ip-tekrar'), cur=sel.value;
+  sel.innerHTML='<option value="yok">Tekrarlama</option>'+(tur==='gunluk'?'<option value="gunluk">Her gün</option>':'')+'<option value="haftalik">Her hafta</option>';
+  for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===cur){ sel.value=cur; break; } }
+  $('ip-tarih-label').textContent=tur==='haftalik'?'Hafta (haftadan bir gün seçin)':'Gün';
+}
+
+function isplanEkle(){
+  var baslik=$('ip-baslik').value.trim();
+  if(!baslik){ showToast('İş başlığı girin'); $('ip-baslik').focus(); return; }
+  var tur=$('ip-tur').value;
+  var tarih=$('ip-tarih').value||ipToday();
+  if(tur==='haftalik') tarih=ipMonday(tarih);
+  var rec={id:Date.now(),baslik:baslik,aciklama:$('ip-not').value.trim(),tur:tur,tarih:tarih,
+    oncelik:$('ip-oncelik').value,sorumlu:$('ip-sorumlu').value.trim(),tekrar:$('ip-tekrar').value,
+    yapildi:false,yapildiTarih:null};
+  _db.isplan.unshift(rec);
+  ipWrite('POST',rec);
+  $('ip-baslik').value=''; $('ip-not').value=''; $('ip-oncelik').value='normal';
+  _ipWeekOffset=ipWeekOffsetOf(tarih);
+  renderIsPlan(); isplanBadge(); showToast('İş eklendi ✓');
+  $('ip-baslik').focus();
+}
+
+function isplanGune(ds,haftalik){
+  $('ip-tur').value=haftalik?'haftalik':'gunluk'; ipTurDegisti();
+  $('ip-tarih').value=ds;
+  var f=$('ip-baslik'); f.scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(function(){ f.focus(); },300);
+}
+
+// ── Yapıldı işaretleme (+ tekrarlayan işlerin bir sonrakini üretme) ──
+function ipNextDate(r){
+  var step=(r.tur==='haftalik'||r.tekrar==='haftalik')?7:1;
+  var next=ipAdd(r.tarih,step);
+  var done=r.yapildiTarih||ipToday();
+  var ref=(r.tur==='haftalik')?ipMonday(done):done;
+  var guard=0;
+  while(next<=ref&&guard++<400) next=ipAdd(next,step);
+  return next;
+}
+function ipSame(x,r,tarih){ return x.id!==r.id&&x.baslik===r.baslik&&x.tur===r.tur&&x.tekrar===r.tekrar&&x.tarih===tarih; }
+
+function isplanToggle(id){
+  var r=(_db.isplan||[]).find(function(x){return x.id===id;}); if(!r) return;
+  var rec=r.tekrar&&r.tekrar!=='yok';
+  if(!r.yapildi){
+    r.yapildi=true; r.yapildiTarih=ipToday();
+    ipWrite('PATCH',r);
+    if(rec){
+      var next=ipNextDate(r);
+      if(!_db.isplan.some(function(x){return ipSame(x,r,next);})){
+        var n={id:Date.now()+1,baslik:r.baslik,aciklama:r.aciklama,tur:r.tur,tarih:next,oncelik:r.oncelik,sorumlu:r.sorumlu,tekrar:r.tekrar,yapildi:false,yapildiTarih:null};
+        _db.isplan.unshift(n); ipWrite('POST',n);
+      }
+    }
+  } else {
+    var nextOld=rec?ipNextDate(r):null;   // yapildiTarih silinmeden önce hesapla
+    r.yapildi=false; r.yapildiTarih=null;
+    ipWrite('PATCH',r);
+    if(rec){
+      var auto=_db.isplan.find(function(x){return ipSame(x,r,nextOld)&&!x.yapildi;});
+      if(auto) ipRemove(auto.id);
+    }
+  }
+  renderIsPlan(); isplanBadge();
+}
+
+function isplanErtele(id){
+  var r=(_db.isplan||[]).find(function(x){return x.id===id;}); if(!r||r.yapildi) return;
+  var t=ipToday();
+  if(r.tur==='haftalik'){ var tm=ipMonday(t); r.tarih=ipAdd(r.tarih<tm?tm:r.tarih,7); }
+  else r.tarih=ipAdd(r.tarih<t?t:r.tarih,1);
+  ipWrite('PATCH',r); renderIsPlan(); isplanBadge();
+  showToast(r.tur==='haftalik'?'1 hafta ertelendi':'1 gün ertelendi');
+}
+function isplanBugune(id){
+  var r=(_db.isplan||[]).find(function(x){return x.id===id;}); if(!r) return;
+  r.tarih=r.tur==='haftalik'?ipMonday(ipToday()):ipToday();
+  ipWrite('PATCH',r); _ipWeekOffset=0; renderIsPlan(); isplanBadge(); showToast('Bugüne alındı');
+}
+
+// ── Düzenleme ──
+function isplanEditAc(id){
+  var r=(_db.isplan||[]).find(function(x){return x.id===id;}); if(!r) return;
+  _ipEditId=id;
+  $('ipe-baslik').value=r.baslik; $('ipe-tur').value=r.tur; $('ipe-tarih').value=r.tarih;
+  $('ipe-oncelik').value=r.oncelik||'normal'; $('ipe-sorumlu').value=r.sorumlu||'';
+  $('ipe-tekrar').value=r.tekrar||'yok'; $('ipe-not').value=r.aciklama||'';
+  $('isplan-edit-modal').classList.add('open');
+}
+function isplanEditKapat(){ _ipEditId=null; $('isplan-edit-modal').classList.remove('open'); }
+function isplanEditKaydet(){
+  var r=(_db.isplan||[]).find(function(x){return x.id===_ipEditId;}); if(!r) return;
+  var baslik=$('ipe-baslik').value.trim();
+  if(!baslik){ showToast('İş başlığı girin'); return; }
+  var tur=$('ipe-tur').value, tarih=$('ipe-tarih').value||r.tarih;
+  if(tur==='haftalik') tarih=ipMonday(tarih);
+  var tekrar=$('ipe-tekrar').value; if(tur==='haftalik'&&tekrar==='gunluk') tekrar='haftalik';
+  r.baslik=baslik; r.tur=tur; r.tarih=tarih; r.oncelik=$('ipe-oncelik').value;
+  r.sorumlu=$('ipe-sorumlu').value.trim(); r.tekrar=tekrar; r.aciklama=$('ipe-not').value.trim();
+  ipWrite('PATCH',r);
+  isplanEditKapat(); renderIsPlan(); isplanBadge(); showToast('İş güncellendi ✓');
+}
+
+// ── Gezinme ──
+function isplanHafta(n){ _ipWeekOffset=n===0?0:_ipWeekOffset+n; renderIsPlan(); }
+function isplanGizle(v){ _ipHideDone=!!v; renderIsPlan(); }
+
+// ── Menü rozeti: bugün + geciken + bu haftanın bekleyen işleri ──
+function isplanBadge(){
+  var b=$('isplan-badge'); if(!b) return;
+  var t=ipToday(), mon=ipMonday(t);
+  var n=(_db.isplan||[]).filter(function(r){
+    if(r.yapildi) return false;
+    return r.tur==='haftalik'?ipMonday(r.tarih)<=mon:r.tarih<=t;
+  }).length;
+  b.textContent=n; b.style.display=n>0?'inline-block':'none';
+}
+
+// ── Çizim ──
+function ipSort(a,b){
+  if(a.yapildi!==b.yapildi) return a.yapildi?1:-1;
+  var pr={acil:0,normal:1,dusuk:2};
+  var pa=pr[a.oncelik]!=null?pr[a.oncelik]:1, pb=pr[b.oncelik]!=null?pr[b.oncelik]:1;
+  return pa!==pb?pa-pb:a.id-b.id;
+}
+function ipRow(r,isOverdue){
+  var d=r.yapildi, meta=[];
+  if(isOverdue) meta.push('Plan: '+(r.tur==='haftalik'?ipDayLabel(r.tarih)+' haftası':ipDayLabel(r.tarih)));
+  if(r.sorumlu) meta.push(ipEsc(r.sorumlu));
+  if(r.tekrar&&r.tekrar!=='yok') meta.push('↻ '+((r.tur==='haftalik'||r.tekrar==='haftalik')?'Her hafta':'Her gün'));
+  if(d&&r.yapildiTarih) meta.push('Yapıldı: '+ipDayLabel(r.yapildiTarih));
+  var badge=(!d&&r.oncelik==='acil')?' <span class="badge b-crit">Acil</span>':((!d&&r.oncelik==='dusuk')?' <span class="badge ip-low">Düşük</span>':'');
+  var cls='ip-item'+(d?' done':'')+(isOverdue&&!d?' overdue':'')+(!d&&r.oncelik==='acil'?' acil':'');
+  return '<div class="'+cls+'">'
+    +'<button class="ip-check" onclick="isplanToggle('+r.id+')" title="'+(d?'Geri al':'Yapıldı olarak işaretle')+'">'+(d?'✓':'')+'</button>'
+    +'<div class="ip-body"><div class="ip-title">'+ipEsc(r.baslik)+badge+'</div>'
+    +(meta.length?'<div class="ip-meta">'+meta.join(' · ')+'</div>':'')
+    +(r.aciklama?'<div class="ip-note">'+ipEsc(r.aciklama)+'</div>':'')
+    +'</div><div class="ip-actions">'
+    +((isOverdue&&!d)?'<button class="delete-btn" style="color:var(--green)" onclick="isplanBugune('+r.id+')">bugüne al</button>':'')
+    +(d?'':'<button class="delete-btn" style="color:var(--blue)" onclick="isplanErtele('+r.id+')">ertele</button>')
+    +'<button class="delete-btn" style="color:var(--text2)" onclick="isplanEditAc('+r.id+')">düzenle</button>'
+    +'<button class="delete-btn" onclick="askDelete(\'isplan\','+r.id+')">sil</button>'
+    +'</div></div>';
+}
+function ipBox(title,list,opt){
+  var done=list.filter(function(r){return r.yapildi;}).length;
+  var vis=_ipHideDone?list.filter(function(r){return !r.yapildi;}):list;
+  var body=vis.length?vis.map(function(r){return ipRow(r,false);}).join(''):'<div class="ip-empty">'+(list.length?'Tüm işler tamamlandı ✓':opt.empty)+'</div>';
+  return '<div class="ip-day'+(opt.cls?' '+opt.cls:'')+'">'
+    +'<div class="ip-day-h"><span>'+title+'</span>'
+    +(list.length?'<span class="ip-cnt'+(done===list.length?' all':'')+'">'+done+'/'+list.length+'</span>':'')
+    +'<span class="ip-spacer"></span><button class="ip-add" onclick="isplanGune(\''+opt.addDate+'\','+(opt.haftalik?'true':'false')+')" title="Ekle">+</button></div>'
+    +body+'</div>';
+}
+
+function renderIsPlan(){
+  var grid=$('ip-week-grid'); if(!grid) return;
+  if(!$('ip-tekrar').options.length) ipTurDegisti();
+  if(!$('ip-tarih').value) $('ip-tarih').value=ipToday();
+  var items=_db.isplan||[], t=ipToday(), thisMon=ipMonday(t);
+  var mon=ipAdd(thisMon,_ipWeekOffset*7), sun=ipAdd(mon,6);
+  function wk(r){ return r.tur==='haftalik'; }
+  function endOf(r){ return wk(r)?ipAdd(ipMonday(r.tarih),6):r.tarih; }
+
+  // Yedek uyarısı
+  $('ip-banner').innerHTML=_ipLocalOnly?'<div class="ip-banner"><b>Veriler şu an yalnızca bu cihazda saklanıyor.</b> Supabase\'de <b>is_plani</b> tablosu bulunamadı ya da kayıt yapılamadı. Kalıcı olması için tabloyu oluşturun; mevcut işleriniz otomatik taşınır.<details><summary>Tabloyu oluşturan SQL</summary><pre>'+ipEsc(IP_SQL)+'</pre></details></div>':'';
+
+  // Metrikler (her zaman gerçek bugün / bu hafta)
+  var tList=items.filter(function(r){return !wk(r)&&r.tarih===t;});
+  var tDone=tList.filter(function(r){return r.yapildi;}).length;
+  var wList=items.filter(function(r){return wk(r)?ipMonday(r.tarih)===thisMon:(r.tarih>=thisMon&&r.tarih<=ipAdd(thisMon,6));});
+  var wDone=wList.filter(function(r){return r.yapildi;}).length;
+  var overdue=items.filter(function(r){return !r.yapildi&&endOf(r)<t;}).sort(function(a,b){return endOf(a)<endOf(b)?-1:(endOf(a)>endOf(b)?1:a.id-b.id);});
+  var pct=wList.length?Math.round(wDone/wList.length*100):0;
+
+  $('ip-m-bugun').textContent=tDone+' / '+tList.length;
+  $('ip-m-bugun').style.color=(tList.length&&tDone===tList.length)?'var(--green)':'';
+  $('ip-m-bugun-sub').textContent=tList.length?((tList.length-tDone)?(tList.length-tDone)+' iş bekliyor':'Hepsi tamamlandı'):'Bugün için iş yok';
+  $('ip-m-hafta').textContent='%'+pct;
+  $('ip-m-hafta').style.color=(wList.length&&pct===100)?'var(--green)':'';
+  $('ip-m-hafta-bar').style.width=pct+'%';
+  $('ip-m-hafta-sub').textContent=wList.length?wDone+' / '+wList.length+' iş tamamlandı':'Bu hafta için iş yok';
+  $('ip-m-geciken').textContent=overdue.length;
+  $('ip-m-geciken').style.color=overdue.length?'var(--crit-text)':'var(--green)';
+  $('ip-m-geciken-sub').textContent=overdue.length?'Bekleyen eski işler':'Geciken iş yok';
+
+  // Geciken işler
+  $('ip-overdue').innerHTML=overdue.length
+    ?'<div class="card" style="border-color:var(--crit-text)"><div class="card-header"><span class="card-title" style="color:var(--crit-text)">Geciken İşler ('+overdue.length+')</span><span style="font-size:11px;color:var(--text3)">Yapıldı işaretleyin, bugüne alın ya da erteleyin</span></div><div style="display:flex;flex-direction:column;gap:8px">'+overdue.map(function(r){return ipRow(r,true);}).join('')+'</div></div>'
+    :'';
+
+  // Hafta başlığı
+  $('ip-week-label').textContent=ipDayLabel(mon)+' – '+ipDayLabel(sun)+' '+ipParse(sun).getFullYear()+(_ipWeekOffset===0?' · Bu hafta':'');
+  $('ip-hide-done').checked=_ipHideDone;
+
+  // Hafta ızgarası: haftalık işler + 7 gün
+  var html=ipBox('Haftalık İşler',items.filter(function(r){return wk(r)&&ipMonday(r.tarih)===mon;}).sort(ipSort),
+    {cls:'ip-weekbox',empty:'Bu hafta için haftalık iş yok',addDate:mon,haftalik:true});
+  for(var i=0;i<7;i++){
+    var ds=ipAdd(mon,i);
+    html+=ipBox(IP_DAYS[i]+' <span style="font-weight:400;color:var(--text3)">· '+ipDayLabel(ds)+(ds===t?' · Bugün':'')+'</span>',
+      items.filter(function(r){return !wk(r)&&r.tarih===ds;}).sort(ipSort),
+      {cls:ds===t?'ip-today':'',empty:'İş yok',addDate:ds,haftalik:false});
+  }
+  grid.innerHTML=html;
+}
+
 // ══ INIT ══
 const _todayLabel=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});
 if($('sbDate')) $('sbDate').textContent=_todayLabel;
@@ -3737,6 +4081,7 @@ document.addEventListener('click',function(e){
 (async()=>{
   checkAuth();
   await sbLoad();
+  isplanBadge();
   ciStokRefresh();
   renderDashboard();
   fetchKurlar();
@@ -3953,6 +4298,44 @@ if('serviceWorker' in navigator){
 
 </div>
 
+<!-- PAGE: İŞ PLANLAMASI -->
+<div class="page" id="page-is-plan">
+  <div id="ip-banner"></div>
+
+  <div class="metric-grid">
+    <div class="metric-card"><div class="metric-label">Bugün</div><div class="metric-value" id="ip-m-bugun">0 / 0</div><div class="metric-sub neutral" id="ip-m-bugun-sub">—</div></div>
+    <div class="metric-card"><div class="metric-label">Bu Hafta</div><div class="metric-value" id="ip-m-hafta">%0</div><div class="ip-bar"><div class="ip-bar-fill" id="ip-m-hafta-bar"></div></div><div class="metric-sub neutral" id="ip-m-hafta-sub">—</div></div>
+    <div class="metric-card"><div class="metric-label">Geciken</div><div class="metric-value" id="ip-m-geciken">0</div><div class="metric-sub neutral" id="ip-m-geciken-sub">—</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Yeni İş</span></div>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="field" style="grid-column:span 2"><label>İş</label><input type="text" id="ip-baslik" placeholder="Örn. Sulama sistemi kontrolü" onkeydown="if(event.key==='Enter')isplanEkle()"></div>
+      <div class="field"><label>Tür</label><select id="ip-tur" onchange="ipTurDegisti()"><option value="gunluk">Günlük</option><option value="haftalik">Haftalık</option></select></div>
+    </div>
+    <div class="form-grid-4" style="margin-bottom:12px">
+      <div class="field"><label id="ip-tarih-label">Gün</label><input type="date" id="ip-tarih"></div>
+      <div class="field"><label>Öncelik</label><select id="ip-oncelik"><option value="normal">Normal</option><option value="acil">Acil</option><option value="dusuk">Düşük</option></select></div>
+      <div class="field"><label>Sorumlu</label><input type="text" id="ip-sorumlu" list="ip-sorumlu-list" placeholder="İsteğe bağlı"><datalist id="ip-sorumlu-list"><option value="Erdem"></option><option value="Davut"></option></datalist></div>
+      <div class="field"><label>Tekrar</label><select id="ip-tekrar"></select></div>
+    </div>
+    <div class="field" style="margin-bottom:14px"><label>Not</label><input type="text" id="ip-not" placeholder="İsteğe bağlı" onkeydown="if(event.key==='Enter')isplanEkle()"></div>
+    <button class="btn btn-primary" onclick="isplanEkle()">İş Ekle</button>
+  </div>
+
+  <div id="ip-overdue"></div>
+
+  <div class="ip-weeknav">
+    <button class="btn" onclick="isplanHafta(-1)" title="Önceki hafta">◀</button>
+    <div class="ip-weeklabel" id="ip-week-label"></div>
+    <button class="btn" onclick="isplanHafta(1)" title="Sonraki hafta">▶</button>
+    <button class="btn" onclick="isplanHafta(0)">Bu Hafta</button>
+    <label class="ip-hide"><input type="checkbox" id="ip-hide-done" onchange="isplanGizle(this.checked)"> Yapılanları gizle</label>
+  </div>
+  <div class="ip-grid" id="ip-week-grid"></div>
+</div>
+
 <!-- PAGE: PERSPEKTİF -->
 <div class="page" id="page-perspektif" style="min-height:100%">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px">
@@ -4015,6 +4398,7 @@ if('serviceWorker' in navigator){
     <div id="prsp-basbas" style="font-size:12px;color:var(--text2);padding:8px 0"></div>
   </div>
 </div>
+</div><!-- /content -->
 </main>
 </div><!-- /layout -->
 
