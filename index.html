@@ -290,6 +290,20 @@ tr:hover td { background:var(--surface2); }
   .ip-hide{margin-left:0;width:100%}
   .ip-actions{width:100%;margin-left:32px}
 }
+
+/* ── ÜRETİM PLANLAMASI ── */
+.up-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+.up-search{flex:1;min-width:150px;max-width:280px;padding:7px 14px;border:1px solid var(--border2);border-radius:20px;background:var(--surface);color:var(--text);font-size:13px;outline:none}
+.up-search:focus{border-color:var(--green)}
+.up-bar{height:8px;border-radius:4px;background:var(--surface2);min-width:70px}
+.up-bar>i{display:block;height:100%;border-radius:4px;background:var(--green)}
+@media(max-width:600px){
+  #up-sum-table th:nth-child(3),#up-sum-table td:nth-child(3),
+  #up-sum-table th:nth-child(5),#up-sum-table td:nth-child(5),
+  #up-sum-table th:nth-child(6),#up-sum-table td:nth-child(6),
+  #up-sum-table th:nth-child(7),#up-sum-table td:nth-child(7){display:none}
+  #up-list-table th,#up-list-table td{padding:8px 6px;font-size:12px}
+}
 </style>
 <script>
 // Early auth check - runs before body renders
@@ -340,6 +354,7 @@ if(localStorage.getItem('pp_auth')==='1'){
     <div class="nav-item" id="nav-gider-giris" onclick="goPage('gider-giris',this)"><span class="nav-icon">↓</span> Gider Girişi</div>
     <div class="nav-item" id="nav-stok-giris" onclick="goPage('stok-giris',this)"><span class="nav-icon">⊟</span> Stok Yönetimi</div>
     <div class="nav-item" id="nav-is-plan" onclick="goPage('is-plan',this)"><span class="nav-icon">☑</span> İş Planlaması <span class="nav-badge" id="isplan-badge" style="display:none"></span></div>
+    <div class="nav-item" id="nav-uretim" onclick="goPage('uretim',this)"><span class="nav-icon">✿</span> Üretim Planlaması</div>
     <div class="nav-sec">Raporlar</div>
     <div class="nav-item" id="nav-ciro-rapor" onclick="goPage('ciro-rapor',this)"><span class="nav-icon">≋</span> Ciro Raporu</div>
     <div class="nav-item" id="nav-gider-rapor" onclick="goPage('gider-rapor',this)"><span class="nav-icon">≋</span> Gider Raporu</div>
@@ -1191,6 +1206,27 @@ if(localStorage.getItem('pp_auth')==='1'){
   </div>
 </div>
 
+<!-- MODAL: Üretim düzenle -->
+<div class="modal-bg" id="uretim-edit-modal" onclick="uretimEditKapat()">
+  <div class="modal" onclick="event.stopPropagation()" style="max-width:460px">
+    <div class="modal-header"><span class="modal-title">Üretim Kaydını Düzenle</span><button class="modal-close" onclick="uretimEditKapat()">×</button></div>
+    <div class="field" style="margin-bottom:12px"><label>Bitki adı</label><input type="text" id="upe-bitki" list="up-bitki-list" autocomplete="off"></div>
+    <div class="form-grid-2" style="margin-bottom:12px">
+      <div class="field"><label>Tarih</label><input type="date" id="upe-tarih"></div>
+      <div class="field"><label>Adet</label><input type="number" id="upe-adet" min="1" step="1" inputmode="numeric"></div>
+    </div>
+    <div class="form-grid-2" style="margin-bottom:12px">
+      <div class="field"><label>Köklendirme hormonu</label><select id="upe-hormon"><option value="">Belirtilmedi</option><option value="4000ppm">4000 ppm</option><option value="8000ppm">8000 ppm</option><option value="Toz">Toz</option></select></div>
+      <div class="field"><label>Köklenen / tutan adet</label><input type="number" id="upe-tutan" min="0" step="1" inputmode="numeric" placeholder="Sonra girilebilir"></div>
+    </div>
+    <div class="field" style="margin-bottom:20px"><label>Not</label><input type="text" id="upe-not"></div>
+    <div class="form-actions">
+      <button class="btn" onclick="uretimEditKapat()">İptal</button>
+      <button class="btn btn-primary" onclick="uretimEditKaydet()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: Sil onayı -->
 <div class="modal-bg" id="del-modal" onclick="closeDelModal()">
   <div class="modal" onclick="event.stopPropagation()">
@@ -1262,7 +1298,7 @@ let dashGiderSekliFilter='tümü';
 const SB_URL="https://yrdkxekcnnotrpgjfncp.supabase.co";
 const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlyZGt4ZWtjbm5vdHJwZ2pmbmNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUyNDAxMzMsImV4cCI6MjA5MDgxNjEzM30.yPLfw6WEW8Qbi9yK2ShBifpo91FIHV6Hxnwe79DfQTk";
 const SB_H={"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY};
-const _db={ciro:[],gider:[],stok:[],isplan:[]};
+const _db={ciro:[],gider:[],stok:[],isplan:[],uretim:[]};
 
 function getData(k){return _db[k]||[];}
 
@@ -1310,9 +1346,10 @@ async function sbLoad(){
       sbQ("borc?select=*&order=id.desc"),
       sbQ("yatirim?select=*&order=id.desc"),
       sbQ("kkborc?select=*&order=id.desc"),
-      sbQ("is_plani?select=*&order=id.desc")
+      ipReq("is_plani?select=*&order=id.desc"),
+      urReq("uretim?select=*&order=tarih.desc,id.desc")
     ]);
-    const [c,g,s,kr,bo,ya,kk,isp] = results.map(r=>r.status==='fulfilled'?r.value:null);
+    const [c,g,s,kr,bo,ya,kk,isp,up] = results.map(r=>r.status==='fulfilled'?r.value:null);
     if(c)_db.ciro=c.map(db2ciro);
     if(g)_db.gider=g.map(db2gider);
     if(s)_db.stok=s.map(db2stok);
@@ -1321,6 +1358,7 @@ async function sbLoad(){
     if(ya)_db.yatirim=ya.map(db2yat);
     if(kk)_db.kkborc=kk.map(db2kkborc);
     ipLoadResult(isp);
+    urLoadResult(up);
   } catch(e){ console.error('sbLoad error',e); }
   showSpinner(false);
 }
@@ -1397,7 +1435,7 @@ function destroyChart(k){ if(charts[k]){ charts[k].destroy(); delete charts[k]; 
 // ══ NAVIGATION ══
 const pageTitles={
   'dashboard':'İşletme Paneli','ciro-giris':'Ciro Girişi','gider-giris':'Gider Girişi',
-  'stok-giris':'Stok Yönetimi','ciro-rapor':'Ciro Raporu','gider-rapor':'Gider Raporu','stok-rapor':'Stok Raporu','finans':'Finansal','fin-ozet':'Finansal Özet','perspektif':'Gelecek Perspektifi','is-plan':'İş Planlaması'
+  'stok-giris':'Stok Yönetimi','ciro-rapor':'Ciro Raporu','gider-rapor':'Gider Raporu','stok-rapor':'Stok Raporu','finans':'Finansal','fin-ozet':'Finansal Özet','perspektif':'Gelecek Perspektifi','is-plan':'İş Planlaması','uretim':'Üretim Planlaması'
 };
 
 function goPage(id, navEl) {
@@ -1422,6 +1460,7 @@ function refreshPage(id) {
   if(id==='fin-ozet')     renderFinansalOzet();
   if(id==='perspektif') renderPerspektif();
   if(id==='is-plan') renderIsPlan();
+  if(id==='uretim') renderUretim();
 }
 
 // ══ DASHBOARD TABS ══
@@ -2239,6 +2278,7 @@ function closeDelModal() { pendingDelete=null; $('del-modal').classList.remove('
 async function confirmDelete() {
   if(!pendingDelete) return;
   const {type,id}=pendingDelete;
+  if(type==='uretim'){ uretimSilOnayli(id); closeDelModal(); renderUretim(); showToast('Kayıt silindi'); return; }
   if(type==='isplan'){ isplanSilOnayli(id); closeDelModal(); renderIsPlan(); isplanBadge(); showToast('İş silindi'); return; }
   if(type==='ciro'){
     const ciroRec=getData('ciro').find(r=>r.id===id);
@@ -3810,24 +3850,49 @@ function db2isplan(r){ return {id:r.id,baslik:r.baslik||'',aciklama:r.aciklama||
 function ipCacheSave(){ try{ localStorage.setItem('pp_isplan',JSON.stringify(_db.isplan||[])); }catch(e){} }
 function ipCacheLoad(){ try{ var a=JSON.parse(localStorage.getItem('pp_isplan')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 
-// sbLoad sonucu: tablo yoksa yerel yedekten çalış; tablo sonradan açılırsa yerel kayıtları taşı
+// Hata ayrıntısını yakalayan istek (sbQ hatayı yalnızca konsola yazıyor)
+var _ipErr='';
+var _ipStorageOk=(function(){ try{ localStorage.setItem('pp_t','1'); localStorage.removeItem('pp_t'); return true; }catch(e){ return false; } })();
+async function ipReq(path,opts){
+  opts=opts||{};
+  try{
+    var r=await fetch(SB_URL+'/rest/v1/'+path,Object.assign({},opts,{headers:Object.assign({},SB_H,opts.headers||{})}));
+    var txt=await r.text();
+    if(!r.ok){ _ipErr=r.status+' · '+String(txt||'').slice(0,300); console.error('SB isplan',r.status,txt); return null; }
+    _ipErr='';
+    if(!txt||!txt.trim()) return true;
+    try{ return JSON.parse(txt); }catch(e){ return true; }
+  }catch(e){ _ipErr='Ağ hatası: '+(e&&e.message?e.message:e); return null; }
+}
+
+// sbLoad sonucu: tablo yoksa yerel yedekten çalış; Supabase'e bağlanınca yerel işleri taşı
 function ipLoadResult(res){
-  var cache=ipCacheLoad(), wasLocal=false;
-  try{ wasLocal=localStorage.getItem('pp_isplan_local')==='1'; }catch(e){}
+  var cache=ipCacheLoad(), wasLocal=_ipLocalOnly;
+  try{ if(localStorage.getItem('pp_isplan_local')==='1') wasLocal=true; }catch(e){}
+  var local=cache.length?cache:(_db.isplan||[]);
   if(Array.isArray(res)){
-    if(wasLocal&&res.length===0&&cache.length>0){
-      _db.isplan=cache;
-      sbQ('is_plani',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(cache.map(isplan2db))});
-    } else {
-      _db.isplan=res.map(db2isplan);
+    var items=res.map(db2isplan);
+    if(wasLocal&&local.length){
+      var have={}; items.forEach(function(x){ have[x.id]=1; });
+      var missing=local.filter(function(x){ return !have[x.id]; });
+      if(missing.length){
+        items=items.concat(missing);
+        ipReq('is_plani',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(missing.map(isplan2db))}).then(ipCheck);
+      }
     }
-    _ipLocalOnly=false;
+    _db.isplan=items; _ipLocalOnly=false;
     try{ localStorage.removeItem('pp_isplan_local'); }catch(e){}
     ipCacheSave();
   } else {
-    _db.isplan=cache; _ipLocalOnly=true;
+    _db.isplan=local; _ipLocalOnly=true;
     try{ localStorage.setItem('pp_isplan_local','1'); }catch(e){}
   }
+}
+
+async function isplanYenile(){
+  var res=await ipReq('is_plani?select=*&order=id.desc');
+  ipLoadResult(res); renderIsPlan(); isplanBadge();
+  showToast(Array.isArray(res)?'Supabase bağlantısı kuruldu ✓':'Hâlâ bağlanılamadı');
 }
 
 function ipCheck(res){
@@ -3840,16 +3905,16 @@ function ipCheck(res){
 function ipWrite(method,rec){
   ipCacheSave();
   if(method==='POST'){
-    sbQ('is_plani',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(isplan2db(rec))}).then(ipCheck);
+    ipReq('is_plani',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(isplan2db(rec))}).then(ipCheck);
   } else {
     var db=isplan2db(rec); delete db.id;
-    sbQ('is_plani?id=eq.'+rec.id,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(db)}).then(ipCheck);
+    ipReq('is_plani?id=eq.'+rec.id,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(db)}).then(ipCheck);
   }
 }
 function ipRemove(id){
   _db.isplan=(_db.isplan||[]).filter(function(x){return x.id!==id;});
   ipCacheSave();
-  sbQ('is_plani?id=eq.'+id,{method:'DELETE'}).then(ipCheck);
+  ipReq('is_plani?id=eq.'+id,{method:'DELETE'}).then(ipCheck);
 }
 function isplanSilOnayli(id){ ipRemove(id); }
 
@@ -4022,7 +4087,16 @@ function renderIsPlan(){
   function endOf(r){ return wk(r)?ipAdd(ipMonday(r.tarih),6):r.tarih; }
 
   // Yedek uyarısı
-  $('ip-banner').innerHTML=_ipLocalOnly?'<div class="ip-banner"><b>Veriler şu an yalnızca bu cihazda saklanıyor.</b> Supabase\'de <b>is_plani</b> tablosu bulunamadı ya da kayıt yapılamadı. Kalıcı olması için tabloyu oluşturun; mevcut işleriniz otomatik taşınır.<details><summary>Tabloyu oluşturan SQL</summary><pre>'+ipEsc(IP_SQL)+'</pre></details></div>':'';
+  var hint;
+  if(/PGRST205|42P01|^404/.test(_ipErr)) hint='<b>is_plani</b> tablosu bulunamadı. Aşağıdaki SQL\'i Supabase SQL Editor\'de çalıştırın (çalıştırdıysanız 1 dakika bekleyip "Yeniden dene"ye basın).';
+  else if(/^40[13]|42501|permission/i.test(_ipErr)) hint='Tabloya erişim izni yok. SQL\'deki <b>disable row level security</b> satırının çalıştığından emin olun.';
+  else if(/Ağ hatası|Failed to fetch/i.test(_ipErr)) hint='Sunucuya ulaşılamadı. İnterneti kontrol edin ve sayfayı dosya olarak değil GitHub Pages adresinden açın.';
+  else hint=_ipErr?'Beklenmeyen bir hata oluştu.':'Supabase\'e bağlanılamadı.';
+  $('ip-banner').innerHTML=_ipLocalOnly?'<div class="ip-banner"><b>Veriler şu an yalnızca bu cihazda saklanıyor.</b> '+hint
+    +(_ipErr?'<div style="margin-top:6px;font-family:DM Mono,monospace;font-size:11px;opacity:.85">Hata: '+ipEsc(_ipErr)+'</div>':'')
+    +(_ipStorageOk?'':'<div style="margin-top:6px"><b>Bu tarayıcıda yerel depolama da kapalı:</b> sayfa yenilenince işler kaybolur. Sayfayı GitHub Pages adresinden açın.</div>')
+    +'<div style="margin-top:8px"><button class="btn" onclick="isplanYenile()">Yeniden dene</button></div>'
+    +'<details><summary>Tabloyu oluşturan SQL</summary><pre>'+ipEsc(IP_SQL)+'</pre></details></div>':'';
 
   // Metrikler (her zaman gerçek bugün / bu hafta)
   var tList=items.filter(function(r){return !wk(r)&&r.tarih===t;});
@@ -4062,6 +4136,239 @@ function renderIsPlan(){
       {cls:ds===t?'ip-today':'',empty:'İş yok',addDate:ds,haftalik:false});
   }
   grid.innerHTML=html;
+}
+
+// ══ ÜRETİM PLANLAMASI ══
+var _urPeriod='all', _urQ='', _urShow=50, _urLocalOnly=false, _urErr='', _urEditId=null;
+var UR_HORMON=['4000ppm','8000ppm','Toz'];
+var UR_LBL={'4000ppm':'4000 ppm','8000ppm':'8000 ppm','Toz':'Toz'};
+var UR_SQL1='create table if not exists uretim (\n  id bigint primary key,\n  bitki text,\n  tarih date,\n  adet integer,\n  hormon text,\n  tutan integer,\n  aciklama text\n);';
+var UR_SQL2='alter table uretim disable row level security;';
+
+function urN(n){ return Number(n||0).toLocaleString('tr-TR'); }
+function urClean(s){ return String(s||'').replace(/\s+/g,' ').trim(); }
+function urKey(s){ return urClean(s).toLocaleLowerCase('tr'); }
+function urDate(s){ return s?ipParse(s).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'}):'—'; }
+
+// ── Veri dönüşümü + yerel yedek ──
+function uretim2db(r){ return {id:r.id,bitki:r.bitki,tarih:r.tarih,adet:r.adet,hormon:r.hormon||null,tutan:r.tutan==null?null:r.tutan,aciklama:r.aciklama||null}; }
+function db2uretim(r){ return {id:r.id,bitki:r.bitki||'',tarih:r.tarih,adet:Number(r.adet)||0,hormon:r.hormon||'',tutan:(r.tutan==null||r.tutan==='')?null:Number(r.tutan),aciklama:r.aciklama||''}; }
+function urCacheSave(){ try{ localStorage.setItem('pp_uretim',JSON.stringify(_db.uretim||[])); }catch(e){} }
+function urCacheLoad(){ try{ var a=JSON.parse(localStorage.getItem('pp_uretim')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+
+// Hata ayrıntısını yakalayan istek
+async function urReq(path,opts){
+  opts=opts||{};
+  try{
+    var r=await fetch(SB_URL+'/rest/v1/'+path,Object.assign({},opts,{headers:Object.assign({},SB_H,opts.headers||{})}));
+    var txt=await r.text();
+    if(!r.ok){ _urErr=r.status+' · '+String(txt||'').slice(0,300); console.error('SB uretim',r.status,txt); return null; }
+    _urErr='';
+    if(!txt||!txt.trim()) return true;
+    try{ return JSON.parse(txt); }catch(e){ return true; }
+  }catch(e){ _urErr='Ağ hatası: '+(e&&e.message?e.message:e); return null; }
+}
+
+// sbLoad sonucu: tablo yoksa yerel yedekten çalış; Supabase'e bağlanınca yerel kayıtları taşı
+function urLoadResult(res){
+  var cache=urCacheLoad(), wasLocal=_urLocalOnly;
+  try{ if(localStorage.getItem('pp_uretim_local')==='1') wasLocal=true; }catch(e){}
+  var local=cache.length?cache:(_db.uretim||[]);
+  if(Array.isArray(res)){
+    var items=res.map(db2uretim);
+    if(wasLocal&&local.length){
+      var have={}; items.forEach(function(x){ have[x.id]=1; });
+      var missing=local.filter(function(x){ return !have[x.id]; });
+      if(missing.length){
+        items=items.concat(missing);
+        urReq('uretim',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(missing.map(uretim2db))}).then(urCheck);
+      }
+    }
+    _db.uretim=items; _urLocalOnly=false;
+    try{ localStorage.removeItem('pp_uretim_local'); }catch(e){}
+    urCacheSave();
+  } else {
+    _db.uretim=local; _urLocalOnly=true;
+    try{ localStorage.setItem('pp_uretim_local','1'); }catch(e){}
+  }
+}
+function urCheck(res){
+  if(res===null&&!_urLocalOnly){
+    _urLocalOnly=true;
+    try{ localStorage.setItem('pp_uretim_local','1'); }catch(e){}
+    renderUretim();
+  }
+}
+function urWrite(method,rec){
+  urCacheSave();
+  if(method==='POST'){
+    urReq('uretim',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(uretim2db(rec))}).then(urCheck);
+  } else {
+    var db=uretim2db(rec); delete db.id;
+    urReq('uretim?id=eq.'+rec.id,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(db)}).then(urCheck);
+  }
+}
+function uretimSilOnayli(id){
+  _db.uretim=(_db.uretim||[]).filter(function(x){ return x.id!==id; });
+  urCacheSave();
+  urReq('uretim?id=eq.'+id,{method:'DELETE'}).then(urCheck);
+}
+async function uretimYenile(){
+  var res=await urReq('uretim?select=*&order=tarih.desc,id.desc');
+  urLoadResult(res); renderUretim();
+  showToast(Array.isArray(res)?'Supabase bağlantısı kuruldu ✓':'Hâlâ bağlanılamadı');
+}
+
+// ── Kayıt ekleme / düzenleme ──
+function uretimEkle(){
+  var bitki=urClean($('up-bitki').value), adet=parseInt($('up-adet').value,10);
+  if(!bitki){ showToast('Bitki adı girin'); $('up-bitki').focus(); return; }
+  if(!(adet>0)){ showToast('Geçerli bir adet girin'); $('up-adet').focus(); return; }
+  var rec={id:Date.now(),bitki:bitki,tarih:$('up-tarih').value||ipToday(),adet:adet,hormon:$('up-hormon').value,tutan:null,aciklama:$('up-not').value.trim()};
+  _db.uretim.unshift(rec); urWrite('POST',rec);
+  // Toplu giriş kolaylığı: tarih ve hormon kalır, bitki/adet/not temizlenir
+  $('up-bitki').value=''; $('up-adet').value=''; $('up-not').value='';
+  renderUretim(); showToast(bitki+' · '+urN(adet)+' adet eklendi ✓'); $('up-bitki').focus();
+}
+function uretimEditAc(id,sonuc){
+  var r=(_db.uretim||[]).find(function(x){ return x.id===id; }); if(!r) return;
+  _urEditId=id;
+  $('upe-bitki').value=r.bitki; $('upe-tarih').value=r.tarih; $('upe-adet').value=r.adet;
+  $('upe-hormon').value=r.hormon||''; $('upe-tutan').value=r.tutan==null?'':r.tutan; $('upe-not').value=r.aciklama||'';
+  $('uretim-edit-modal').classList.add('open');
+  if(sonuc) setTimeout(function(){ $('upe-tutan').focus(); },60);
+}
+function uretimEditKapat(){ _urEditId=null; $('uretim-edit-modal').classList.remove('open'); }
+function uretimEditKaydet(){
+  var r=(_db.uretim||[]).find(function(x){ return x.id===_urEditId; }); if(!r) return;
+  var bitki=urClean($('upe-bitki').value), adet=parseInt($('upe-adet').value,10);
+  var tv=$('upe-tutan').value.trim(), tutan=tv===''?null:parseInt(tv,10);
+  if(!bitki){ showToast('Bitki adı girin'); return; }
+  if(!(adet>0)){ showToast('Geçerli bir adet girin'); return; }
+  if(tutan!==null&&(isNaN(tutan)||tutan<0)){ showToast('Geçerli bir tutan adet girin'); return; }
+  if(tutan!==null&&tutan>adet){ showToast('Tutan adet, üretilen adetten büyük olamaz'); return; }
+  r.bitki=bitki; r.tarih=$('upe-tarih').value||r.tarih; r.adet=adet; r.hormon=$('upe-hormon').value; r.tutan=tutan; r.aciklama=$('upe-not').value.trim();
+  urWrite('PATCH',r); uretimEditKapat(); renderUretim(); showToast('Kayıt güncellendi ✓');
+}
+
+// ── Filtre ──
+function uretimPeriyot(p){ _urPeriod=p; _urShow=50; renderUretim(); }
+function uretimAra(v){ _urQ=v||''; _urShow=50; renderUretim(); }
+function uretimDahaFazla(){ _urShow+=50; renderUretim(); }
+function urFilter(){
+  var t=ipToday(), y=t.slice(0,4), m=t.slice(0,7), q=urKey(_urQ);
+  return (_db.uretim||[]).filter(function(r){
+    if(_urPeriod==='year'&&String(r.tarih).slice(0,4)!==y) return false;
+    if(_urPeriod==='month'&&String(r.tarih).slice(0,7)!==m) return false;
+    if(q&&urKey(r.bitki).indexOf(q)<0) return false;
+    return true;
+  });
+}
+
+// Aynı bitkinin farklı yazımları (Lavanta/lavanta/LAVANTA) tek türde birleşir; görünen ad:
+// önce büyük harfle başlayan yazım, sonra en sık kullanılan
+function urCanonMap(){
+  var m={};
+  (_db.uretim||[]).forEach(function(r){
+    var k=urKey(r.bitki); if(!k) return;
+    var n=urClean(r.bitki), e=m[k]||(m[k]={}); e[n]=(e[n]||0)+1;
+  });
+  function up(s){ var ch=s.charAt(0); return ch!==ch.toLocaleLowerCase('tr'); }
+  var out={};
+  Object.keys(m).forEach(function(k){
+    out[k]=Object.keys(m[k]).sort(function(a,b){ return (up(b)-up(a))||(m[k][b]-m[k][a])||a.localeCompare(b,'tr'); })[0];
+  });
+  return out;
+}
+
+function urSonuc(r){
+  if(r.tutan==null) return '<button class="delete-btn" style="color:var(--blue)" onclick="uretimEditAc('+r.id+',true)">sonuç gir</button>';
+  var p=r.adet?Math.round(r.tutan/r.adet*100):0, col=p>=80?'var(--green)':(p>=50?'#e89c3f':'var(--crit-text)');
+  return '<span style="font-family:DM Mono,monospace;font-size:12px">'+urN(r.tutan)+' / '+urN(r.adet)+'</span> <strong style="color:'+col+'">%'+p+'</strong>';
+}
+
+function urBanner(){
+  var hint;
+  if(/PGRST205|42P01|^404/.test(_urErr)) hint='<b>uretim</b> tablosu bulunamadı. Aşağıdaki iki SQL\'i Supabase SQL Editor\'de sırayla çalıştırın (çalıştırdıysanız 1 dakika bekleyip "Yeniden dene"ye basın).';
+  else if(/^40[13]|42501|permission/i.test(_urErr)) hint='Tabloya erişim izni yok. İkinci SQL\'deki <b>disable row level security</b> komutunun çalıştığından emin olun.';
+  else if(/Ağ hatası|Failed to fetch/i.test(_urErr)) hint='Sunucuya ulaşılamadı. İnterneti kontrol edin ve sayfayı dosya olarak değil GitHub Pages adresinden açın.';
+  else hint=_urErr?'Beklenmeyen bir hata oluştu.':'Supabase\'e bağlanılamadı.';
+  return '<div class="ip-banner"><b>Veriler şu an yalnızca bu cihazda saklanıyor.</b> '+hint
+    +(_urErr?'<div style="margin-top:6px;font-family:DM Mono,monospace;font-size:11px;opacity:.85">Hata: '+ipEsc(_urErr)+'</div>':'')
+    +(_ipStorageOk?'':'<div style="margin-top:6px"><b>Bu tarayıcıda yerel depolama da kapalı:</b> sayfa yenilenince kayıtlar kaybolur. Sayfayı GitHub Pages adresinden açın.</div>')
+    +'<div style="margin-top:8px"><button class="btn" onclick="uretimYenile()">Yeniden dene</button></div>'
+    +'<details><summary>Tabloyu oluşturan SQL (iki ayrı sorgu)</summary><pre>'+ipEsc(UR_SQL1)+'</pre><pre>'+ipEsc(UR_SQL2)+'</pre></details></div>';
+}
+
+// ── Çizim ──
+function renderUretim(){
+  var tb=$('up-list-tbody'); if(!tb) return;
+  if(!$('up-tarih').value) $('up-tarih').value=ipToday();
+  $('up-banner').innerHTML=_urLocalOnly?urBanner():'';
+
+  // Bitki adı önerileri: önceki kayıtlar + stoktaki bitkiler (malzeme hariç)
+  var canon=urCanonMap(), seen={}, names=[];
+  Object.keys(canon).forEach(function(k){ seen[k]=1; names.push(canon[k]); });
+  (_db.stok||[]).forEach(function(s){
+    if(typeof normTurStr==='function'&&normTurStr(s.tur||'')==='malzeme') return;
+    var k=urKey(s.ad); if(k&&!seen[k]){ seen[k]=1; names.push(urClean(s.ad)); }
+  });
+  names.sort(function(a,b){ return a.localeCompare(b,'tr'); });
+  $('up-bitki-list').innerHTML=names.map(function(n){ return '<option value="'+ipEsc(n)+'"></option>'; }).join('');
+
+  Array.prototype.forEach.call(document.querySelectorAll('#up-pills .pill'),function(p){ p.classList.toggle('sel',p.getAttribute('data-p')===_urPeriod); });
+
+  var list=urFilter();
+  var PL={all:'Tüm zamanlar',year:'Bu yıl',month:'Bu ay'}[_urPeriod];
+  var total=list.reduce(function(s,r){ return s+r.adet; },0);
+
+  // Türe göre grupla (büyük/küçük harf ve boşluk farkı birleştirilir)
+  var groups={};
+  list.forEach(function(r){
+    var k=urKey(r.bitki);
+    var g=groups[k]||(groups[k]={ad:canon[k]||urClean(r.bitki),adet:0,parti:0,son:'',h:{'4000ppm':0,'8000ppm':0,'Toz':0}});
+    g.adet+=r.adet; g.parti++;
+    if(g.h.hasOwnProperty(r.hormon)) g.h[r.hormon]+=r.adet;
+    if(r.tarih>g.son) g.son=r.tarih;
+  });
+  var rows=Object.keys(groups).map(function(k){ return groups[k]; }).sort(function(a,b){ return b.adet-a.adet||a.ad.localeCompare(b.ad,'tr'); });
+
+  // Üst kartlar
+  $('up-m-toplam').textContent=urN(total);
+  $('up-m-toplam-sub').textContent=PL+' · '+list.length+' parti';
+  $('up-m-tur').textContent=rows.length;
+  $('up-m-tur-sub').textContent=rows.length?'farklı bitki türü':'Kayıt yok';
+  $('up-m-top').textContent=rows.length?rows[0].ad:'—';
+  $('up-m-top-sub').textContent=rows.length?urN(rows[0].adet)+' adet · %'+Math.round(rows[0].adet/total*100):'—';
+
+  // Türe göre tablo
+  $('up-sum-info').textContent=PL+(_urQ?' · "'+urClean(_urQ)+'"':'');
+  var max=rows.length?rows[0].adet:1;
+  $('up-sum-tbody').innerHTML=rows.length?rows.map(function(g){
+    function hc(v){ return v?urN(v):'<span style="color:var(--text3)">—</span>'; }
+    return '<tr><td><strong>'+ipEsc(g.ad)+'</strong></td>'
+      +'<td style="font-family:DM Mono,monospace;font-weight:600">'+urN(g.adet)+'</td>'
+      +'<td><div class="up-bar"><i style="width:'+Math.max(3,Math.round(g.adet/max*100))+'%"></i></div></td>'
+      +'<td>'+g.parti+'</td><td>'+hc(g.h['4000ppm'])+'</td><td>'+hc(g.h['8000ppm'])+'</td><td>'+hc(g.h['Toz'])+'</td>'
+      +'<td style="white-space:nowrap;font-size:12px;color:var(--text2)">'+urDate(g.son)+'</td></tr>';
+  }).join(''):'<tr><td colspan="8"><div class="empty"><div class="empty-icon">✿</div>Bu dönemde üretim kaydı yok</div></td></tr>';
+  var hsum={'4000ppm':0,'8000ppm':0,'Toz':0}; rows.forEach(function(g){ UR_HORMON.forEach(function(h){ hsum[h]+=g.h[h]; }); });
+  $('up-sum-tfoot').innerHTML=rows.length?'<tr><td>TOPLAM</td><td style="font-family:DM Mono,monospace">'+urN(total)+'</td><td></td><td>'+list.length+'</td>'
+    +'<td>'+urN(hsum['4000ppm'])+'</td><td>'+urN(hsum['8000ppm'])+'</td><td>'+urN(hsum['Toz'])+'</td><td></td></tr>':'';
+
+  // Kayıtlar (yeni → eski, 50'şer)
+  var sorted=list.slice().sort(function(a,b){ return a.tarih<b.tarih?1:(a.tarih>b.tarih?-1:b.id-a.id); });
+  var vis=sorted.slice(0,_urShow);
+  $('up-list-info').textContent=sorted.length?(Math.min(_urShow,sorted.length)+' / '+sorted.length+' kayıt'):'';
+  tb.innerHTML=vis.length?vis.map(function(r){
+    return '<tr><td style="white-space:nowrap">'+urDate(r.tarih)+'</td>'
+      +'<td><strong>'+ipEsc(r.bitki)+'</strong>'+(r.aciklama?'<div style="font-size:11px;color:var(--text3)">'+ipEsc(r.aciklama)+'</div>':'')+'</td>'
+      +'<td style="font-family:DM Mono,monospace;font-weight:600">'+urN(r.adet)+'</td>'
+      +'<td>'+(r.hormon&&UR_LBL[r.hormon]?'<span class="badge b-blue">'+UR_LBL[r.hormon]+'</span>':'<span style="color:var(--text3)">—</span>')+'</td>'
+      +'<td>'+urSonuc(r)+'</td>'
+      +'<td style="white-space:nowrap"><button class="delete-btn" style="color:var(--text2)" onclick="uretimEditAc('+r.id+')">düzenle</button> <button class="delete-btn" onclick="askDelete(\'uretim\','+r.id+')">sil</button></td></tr>';
+  }).join(''):'<tr><td colspan="6"><div class="empty"><div class="empty-icon">✿</div>Henüz üretim kaydı yok</div></td></tr>';
+  $('up-more').innerHTML=sorted.length>_urShow?'<button class="btn" onclick="uretimDahaFazla()">Daha fazla göster ('+(sorted.length-_urShow)+')</button>':'';
 }
 
 // ══ INIT ══
@@ -4334,6 +4641,58 @@ if('serviceWorker' in navigator){
     <label class="ip-hide"><input type="checkbox" id="ip-hide-done" onchange="isplanGizle(this.checked)"> Yapılanları gizle</label>
   </div>
   <div class="ip-grid" id="ip-week-grid"></div>
+</div>
+
+<!-- PAGE: ÜRETİM PLANLAMASI -->
+<div class="page" id="page-uretim">
+  <div id="up-banner"></div>
+
+  <div class="metric-grid">
+    <div class="metric-card"><div class="metric-label">Toplam Üretilen</div><div class="metric-value" id="up-m-toplam">0</div><div class="metric-sub neutral" id="up-m-toplam-sub">—</div></div>
+    <div class="metric-card"><div class="metric-label">Bitki Türü</div><div class="metric-value" id="up-m-tur">0</div><div class="metric-sub neutral" id="up-m-tur-sub">—</div></div>
+    <div class="metric-card"><div class="metric-label">En Çok Üretilen</div><div class="metric-value" id="up-m-top" style="font-size:18px;line-height:1.3">—</div><div class="metric-sub neutral" id="up-m-top-sub">—</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Yeni Üretim Kaydı</span></div>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="field"><label>Bitki adı</label><input type="text" id="up-bitki" list="up-bitki-list" placeholder="Örn. Lavanta" autocomplete="off"><datalist id="up-bitki-list"></datalist></div>
+      <div class="field"><label>Tarih</label><input type="date" id="up-tarih"></div>
+      <div class="field"><label>Adet</label><input type="number" id="up-adet" min="1" step="1" inputmode="numeric" placeholder="0" onkeydown="if(event.key==='Enter')uretimEkle()"></div>
+    </div>
+    <div class="form-grid" style="margin-bottom:14px">
+      <div class="field"><label>Köklendirme hormonu</label><select id="up-hormon"><option value="">Belirtilmedi</option><option value="4000ppm">4000 ppm</option><option value="8000ppm">8000 ppm</option><option value="Toz">Toz</option></select></div>
+      <div class="field" style="grid-column:span 2"><label>Not</label><input type="text" id="up-not" placeholder="İsteğe bağlı (yer, parti, ortam…)" onkeydown="if(event.key==='Enter')uretimEkle()"></div>
+    </div>
+    <button class="btn btn-primary" onclick="uretimEkle()">Kaydı Ekle</button>
+  </div>
+
+  <div class="up-filter">
+    <div class="pill-row" id="up-pills">
+      <div class="pill" data-p="all" onclick="uretimPeriyot('all')">Tümü</div>
+      <div class="pill" data-p="year" onclick="uretimPeriyot('year')">Bu Yıl</div>
+      <div class="pill" data-p="month" onclick="uretimPeriyot('month')">Bu Ay</div>
+    </div>
+    <input class="up-search" id="up-ara" type="text" placeholder="Bitki ara…" oninput="uretimAra(this.value)">
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Türe Göre Üretim</span><span id="up-sum-info" style="font-size:12px;color:var(--text2)"></span></div>
+    <div class="tbl-wrap"><table id="up-sum-table">
+      <thead><tr><th>Bitki</th><th>Toplam Adet</th><th>Pay</th><th>Parti</th><th>4000 ppm</th><th>8000 ppm</th><th>Toz</th><th>Son Üretim</th></tr></thead>
+      <tbody id="up-sum-tbody"></tbody>
+      <tfoot id="up-sum-tfoot" style="font-weight:600;background:var(--surface2)"></tfoot>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Üretim Kayıtları</span><span id="up-list-info" style="font-size:12px;color:var(--text2)"></span></div>
+    <div class="tbl-wrap"><table id="up-list-table">
+      <thead><tr><th>Tarih</th><th>Bitki</th><th>Adet</th><th>Hormon</th><th>Köklenme</th><th></th></tr></thead>
+      <tbody id="up-list-tbody"></tbody>
+    </table></div>
+    <div id="up-more" style="text-align:center;margin-top:12px"></div>
+  </div>
 </div>
 
 <!-- PAGE: PERSPEKTİF -->
