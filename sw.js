@@ -1,28 +1,32 @@
-const CACHE = 'pp-v2';
+const CACHE = 'polat-peyzaj-v4';
+const BASE = '/polat-peyzaj/';
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', function(e) {
+  self.skipWaiting();
+});
 
-self.addEventListener('activate', e => {
+self.addEventListener('activate', function(e) {
   e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
+    caches.keys().then(function(keys) {
+      return Promise.all(keys.filter(function(k){ return k!==CACHE; }).map(function(k){ return caches.delete(k); }));
+    }).then(function(){ return self.clients.claim(); })
   );
 });
 
-// Önce internetten al, internet yoksa önbellekten göster
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+// Önce internetten güncel dosyayı al, internet yoksa önbelleği kullan
+self.addEventListener('fetch', function(e) {
+  if(e.request.method!=='GET' || e.request.url.includes('supabase.co')) return;
   e.respondWith(
-    fetch(req, { cache: 'no-store' })
-      .then(res => {
-        if (res.ok) {
-          const copy = res.clone();
-          e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy)));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
+    fetch(e.request, {cache:'no-cache'}).then(function(response) {
+      if(response.status===200 && response.type==='basic'){
+        const kopya = response.clone();
+        caches.open(CACHE).then(function(cache){ cache.put(e.request, kopya); });
+      }
+      return response;
+    }).catch(function(){
+      return caches.match(e.request).then(function(c){
+        return c || (e.request.mode==='navigate' ? caches.match(BASE+'index.html') : Response.error());
+      });
+    })
   );
 });
