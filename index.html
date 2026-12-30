@@ -1335,6 +1335,7 @@ function db2gider(r){
 function stok2db(r){return {id:r.id,ad:r.ad,tur:(r.tur||"AĞAÇ").toUpperCase(),birim:(r.birim||"ADET").toUpperCase(),miktar:r.miktar||0,min:r.min||0,birim_fiyat:r.birimFiyat||null};}
 function db2stok(r){return {id:r.id,ad:r.ad,tur:r.tur||"Ağaç",birim:r.birim||"adet",miktar:Number(r.miktar),min:Number(r.min),birimFiyat:r.birim_fiyat?Number(r.birim_fiyat):null};}
 
+let _faizHazir=false;
 async function sbLoad(){
   showSpinner(true);
   try {
@@ -1359,7 +1360,8 @@ async function sbLoad(){
     if(kk)_db.kkborc=kk.map(db2kkborc);
     ipLoadResult(isp);
     urLoadResult(up);
-    if(g&&kr&&kk) await faizGiderKaydet();
+    _faizHazir=!!(g&&kr&&kk);
+    if(_faizHazir) await faizGiderKaydet();
   } catch(e){ console.error('sbLoad error',e); }
   showSpinner(false);
 }
@@ -1450,7 +1452,7 @@ function goPage(id, navEl) {
 }
 
 function refreshPage(id) {
-  if(id==='dashboard')   renderDashboard();
+  if(id==='dashboard') { renderDashboard(); if(_faizHazir) faizGiderKaydet().then(renderDashboard); }
   if(id==='ciro-giris')  { renderCiroTable(); ciStokRefresh(); }
   if(id==='gider-giris') { renderGiderTable(); renderGelecekOdemeler(); }
   if(id==='stok-giris')  { renderStokTable(); refreshStokSelect(); }
@@ -2965,8 +2967,8 @@ async function faizGiderKaydet(){
         kategori:'Faiz',aciklama:yil+' yılı toplam faiz yükü (otomatik)',tutar:tutar,geriAlindi:false};
       var res=await sbQ('gider',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(gider2db(rec))});
       if(res!==null) _db.gider.unshift(rec);
-    } else if(bugun===son&&Math.abs(mevcut.tutar-tutar)>0.01){
-      // Yalnızca 31 Aralık günü güncellenir; yeni yılda tutar sabit kalır
+    } else if(Math.abs(mevcut.tutar-tutar)>0.01){
+      // Geçmiş tarihli veri girilirse kayıtlı tutar güncellenir
       mevcut.tutar=tutar;
       await sbPatch('gider',id,mevcut);
     }
@@ -4814,6 +4816,7 @@ if('serviceWorker' in navigator){
 </main>
 </div><!-- /layout -->
 
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f0f03d0605bf45f1a3b17cf7d5e6861f","spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f0f03d0605bf45f1a3b17cf7d5e6861f","spa":2}' crossorigin="anonymous"></script>
 </body>
 
