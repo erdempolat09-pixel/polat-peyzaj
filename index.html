@@ -617,7 +617,7 @@ if(localStorage.getItem('pp_auth')==='1'){
       <div class="field"><label>Kategori</label>
         <select id="gi-kategori">
           <option>Araç Bakım Onarım</option><option>Bitki</option><option>Elektrik</option>
-          <option>Faiz</option><option>Fatura</option><option>Faiz</option><option>Fatura</option><option>Gübre</option><option>Kira</option><option>Makine Bakım Onarım</option>
+          <option>Faiz</option><option>Fatura</option><option>Gübre</option><option>Kira</option><option>Makine Bakım Onarım</option>
           <option>Muhasebe</option><option>Personel</option><option>Reklam</option>
           <option>Saksı</option><option>SGK</option><option>Sulama Malzemesi</option><option>Torf</option>
           <option>Toprak</option><option>Vergi</option><option>Yakıt</option><option>Diğer</option>
@@ -1359,6 +1359,7 @@ async function sbLoad(){
     if(kk)_db.kkborc=kk.map(db2kkborc);
     ipLoadResult(isp);
     urLoadResult(up);
+    if(g&&kr&&kk) await faizGiderKaydet();
   } catch(e){ console.error('sbLoad error',e); }
   showSpinner(false);
 }
@@ -1534,7 +1535,8 @@ function renderDashGider() {
   const ayBaslangic=ay+'-01', ayBitis=ay+'-31'; // içinde bulunulan ayın sınırları (gelecek ödemeler filtresi için)
   const bugunG=gider.filter(r=>r.tarih===t).reduce((s,r)=>s+r.tutar,0);
   const ayG=gider.filter(r=>r.tarih&&r.tarih.startsWith(ay)).reduce((s,r)=>s+r.tutar,0);
-  const yilG=gider.filter(r=>r.tarih&&r.tarih.startsWith(yil)).reduce((s,r)=>s+r.tutar,0);
+  const faizEk=acikFaiz();
+  const yilG=gider.filter(r=>r.tarih&&r.tarih.startsWith(yil)).reduce((s,r)=>s+r.tutar,0)+faizEk;
   const bekleyenTutar=tumGider.filter(r=>{
     if(r.geriAlindi||r.odendi) return false;
     return true;
@@ -1546,6 +1548,7 @@ function renderDashGider() {
 
   const katMap={};
   gider.forEach(function(r){ katMap[r.kategori]=(katMap[r.kategori]||0)+r.tutar; });
+  if(faizEk>0) katMap['Faiz']=(katMap['Faiz']||0)+faizEk;
   // Yüksekten düşüğe sırala
   const katSorted=Object.entries(katMap).sort(function(a,b){return b[1]-a[1];});
   const katLabels=katSorted.map(function(x){return x[0];});
@@ -1554,6 +1557,7 @@ function renderDashGider() {
   const giderPalette=['#D85A30','#E87A50','#1D9E75','#378ADD','#7F77DD','#FAC775','#E24B4A','#97C459','#5DCAA5','#EF9F27','#888780','#C46BB0','#4BAEE8','#F06292','#81C784','#FFB74D','#90A4AE'];
   const katColors=katLabels.map(function(_,i){return giderPalette[i%giderPalette.length];});
   destroyChart('dgpie');
+  $('d-gider-pie').parentElement.style.height=Math.max(320,katLabels.length*26+40)+'px';
   charts['dgpie']=new Chart($('d-gider-pie'),{
     type:'bar',
     data:{labels:katLabels,datasets:[{data:katValues,backgroundColor:katColors,borderColor:katColors,borderWidth:1,borderRadius:4}]},
@@ -1564,7 +1568,7 @@ function renderDashGider() {
       plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){return ' '+fmtFull(ctx.raw);}}}},
       scales:{
         x:{grid:{color:GRID},ticks:{callback:function(v){return v>=1000?'₺'+(v/1000).toFixed(0)+'k':'₺'+v;},font:{size:10}}},
-        y:{grid:{display:false},ticks:{font:{size:11}}}
+        y:{grid:{display:false},ticks:{autoSkip:false,font:{size:11}}}
       }
     }
   });
@@ -2237,11 +2241,13 @@ function renderCiroRapor() {
 // ══ GİDER RAPORU ══
 function renderGiderRapor() {
   const arr=getData('gider').filter(r=>r.odendi&&!r.geriAlindi);
-  const toplam=arr.reduce((s,r)=>s+r.tutar,0);
+  const faizEk=acikFaiz();
+  const toplam=arr.reduce((s,r)=>s+r.tutar,0)+faizEk;
   const ay=thisMonth();
   const ayG=arr.filter(r=>r.tarih?.startsWith(ay)).reduce((s,r)=>s+r.tutar,0);
   const km={};
   arr.forEach(r=>{ km[r.kategori]=(km[r.kategori]||0)+r.tutar; });
+  if(faizEk>0) km['Faiz']=(km['Faiz']||0)+faizEk;
   let bigK='',bigV=0; Object.entries(km).forEach(([k,v])=>{ if(v>bigV){ bigV=v; bigK=k; } });
   $('gr-toplam').textContent=fmt(toplam); $('gr-ay').textContent=fmt(ayG);
   $('gr-sayi').textContent=arr.length; $('gr-en-buyuk').textContent=bigK||'—';
@@ -2916,6 +2922,57 @@ async function toggleKKOdendi(id){
   sbQ('kkborc?id=eq.'+id,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({odendi:rec.odendi})});
   renderKKBorc();
 }
+// ── YILLIK FAİZ → GİDER ──
+const FAIZ_ILK_YIL=2026;
+function faizKayitId(yil){ return yil*10000+1231; }
+
+// Bir yılın toplam faiz yükü (Faiz sekmesi ve gider aynı hesabı kullanır)
+function yilFaizi(yil){
+  var bas=yil+'-01-01', son=yil+'-12-31', bugun=ipToday();
+  // 31 Aralık ve sonrasında yılın tamamı hesaplanır
+  var bitis=bugun>=son?(yil+1)+'-01-01':bugun;
+  var kredi=(_db.kredi||[]).reduce(function(s,r){
+    var b=(r.odendi&&r.odendiTarih&&r.odendiTarih<bitis)?r.odendiTarih:bitis;
+    var masraf=(r.cekimTarih&&r.cekimTarih>=bas&&r.cekimTarih<=son&&r.cekimTarih<=bugun)?hesaplaMasraf(r):0;
+    return s+hesaplaYillikFaiz(r,bas,b,false,true)+masraf;
+  },0);
+  // Kredi kartı: kaydın girildiği yıla yazılır (id = kayıt zamanı)
+  var kk=(_db.kkborc||[]).reduce(function(s,r){
+    return new Date(r.id).getFullYear()===yil?s+(r.aylikFaiz||0):s;
+  },0);
+  return {kredi:kredi,kk:kk,toplam:kredi+kk};
+}
+
+// Bu yılın henüz gider satırı olmayan faizi (toplamlara eklenir)
+function acikFaiz(){
+  var yil=new Date().getFullYear();
+  if(getData('gider').some(function(r){return r.id===faizKayitId(yil);})) return 0;
+  return yilFaizi(yil).toplam;
+}
+
+// 31 Aralık'ta (veya sonraki ilk açılışta) yıllık faizi gider tablosuna yazar
+async function faizGiderKaydet(){
+  var bugun=ipToday();
+  for(var yil=FAIZ_ILK_YIL;yil<=new Date().getFullYear();yil++){
+    var son=yil+'-12-31';
+    if(bugun<son) continue;
+    var tutar=Math.round(yilFaizi(yil).toplam*100)/100;
+    var id=faizKayitId(yil);
+    var mevcut=_db.gider.find(function(r){return r.id===id;});
+    if(!mevcut){
+      if(tutar<=0) continue;
+      var rec={id:id,girisT:son,tarih:son,vadeTarih:null,vadeli:false,odendi:true,odemeSekli:'',odendiTarih:son,
+        kategori:'Faiz',aciklama:yil+' yılı toplam faiz yükü (otomatik)',tutar:tutar,geriAlindi:false};
+      var res=await sbQ('gider',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(gider2db(rec))});
+      if(res!==null) _db.gider.unshift(rec);
+    } else if(bugun===son&&Math.abs(mevcut.tutar-tutar)>0.01){
+      // Yalnızca 31 Aralık günü güncellenir; yeni yılda tutar sabit kalır
+      mevcut.tutar=tutar;
+      await sbPatch('gider',id,mevcut);
+    }
+  }
+}
+
 function renderFaizYuku(){
   var bugun=today();
   var buYil=bugun.slice(0,4);
@@ -2926,18 +2983,14 @@ function renderFaizYuku(){
   var aktifKrediler=_db.kredi.filter(function(r){return !r.odendi;});
   var tumKrediler=_db.kredi; // Bu yılki faiz hesabı için
 
-  // Bu yıl birikmiş faiz (ödendi krediler dahil — bu yıl içinde ödedikleri)
-  var krediFaizToplam=tumKrediler.reduce(function(s,r){
-    var faiz=hesaplaYillikFaiz(r,yilBaslangic,bugun,false);
-    var masraf=(r.cekimTarih&&r.cekimTarih>=yilBaslangic)?hesaplaMasraf(r):0;
-    return s+faiz+masraf;
-  },0);
+  var yf=yilFaizi(Number(buYil));
+  var krediFaizToplam=yf.kredi;
   var kredAylik=krediFaizToplam/yilGecenGun*30;
 
   // KK
   var kartMap={};
   _db.kkborc.forEach(function(r){if(!kartMap[r.banka]||r.id>kartMap[r.banka].id) kartMap[r.banka]=r;});
-  var kkToplamFaiz=_db.kkborc.reduce(function(s,r){return s+(r.aylikFaiz||0);},0);
+  var kkToplamFaiz=yf.kk;
   var kkOrtAylik=Object.keys(kartMap).reduce(function(s,banka){
     var kayitlar=_db.kkborc.filter(function(r){return r.banka===banka&&r.aylikFaiz;});
     if(!kayitlar.length) return s;
@@ -2983,7 +3036,7 @@ function renderFaizYuku(){
     var kkDetay=Object.keys(kartMap).map(function(banka){
       var guncel=kartMap[banka];
       var kalanBorc=guncel.kalanBorc!=null?guncel.kalanBorc:Math.max(0,guncel.tutar-(guncel.odenenTutar||0));
-      var kayitlar=_db.kkborc.filter(function(r){return r.banka===banka&&r.aylikFaiz;});
+      var kayitlar=_db.kkborc.filter(function(r){return r.banka===banka&&r.aylikFaiz&&new Date(r.id).getFullYear()===Number(buYil);});
       var toplamFaizBanka=kayitlar.reduce(function(s,r){return s+(r.aylikFaiz||0);},0);
       var ortAylikBanka=kayitlar.length?toplamFaizBanka/kayitlar.length:0;
       var aylikFaiz=guncel.aylikFaiz||(guncel.faizOran?kalanBorc*guncel.faizOran/100:null);
@@ -3481,7 +3534,7 @@ function hesaplaBirikmisFaiz(kredi,dahilMasraf){
 }
 
 // Bu yıl içinde oluşan faiz (yılbaşından itibaren)
-function hesaplaYillikFaiz(kredi, yilBaslangic, yilSonu, dahilMasraf){
+function hesaplaYillikFaiz(kredi, yilBaslangic, yilSonu, dahilMasraf, tamYil){
   if(!kredi.cekimTarih||!kredi.faizOran||!kredi.tutar) return 0;
   var gunlukFaizOran=kredi.faizOran/100/365;
   var araOdemeler=(kredi.araOdemeler||[]).slice().sort(function(a,b){return a.tarih.localeCompare(b.tarih);});
@@ -3490,7 +3543,7 @@ function hesaplaYillikFaiz(kredi, yilBaslangic, yilSonu, dahilMasraf){
   araOdemeler.forEach(function(o){ if(o.tarih<yilBaslangic){ kalanAnapara-=o.tutar; if(kalanAnapara<0) kalanAnapara=0; }});
   var baslangic=kredi.cekimTarih>yilBaslangic?kredi.cekimTarih:yilBaslangic;
   if(baslangic>yilSonu) return 0;
-  var bitis=yilSonu<today()?yilSonu:today();
+  var bitis=(tamYil||yilSonu<today())?yilSonu:today();
   // Yıl içindeki ara ödemelerle bölümlere ayır
   var araYil=araOdemeler.filter(function(o){return o.tarih>=baslangic&&o.tarih<=bitis;});
   var toplamFaiz=0;
@@ -4761,6 +4814,7 @@ if('serviceWorker' in navigator){
 </main>
 </div><!-- /layout -->
 
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"f0f03d0605bf45f1a3b17cf7d5e6861f","spa":2}' crossorigin="anonymous"></script>
 </body>
 
 </html>
